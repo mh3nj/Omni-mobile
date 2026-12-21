@@ -1,0 +1,62 @@
+name: omni
+description: "Omni — Life Balance. Complete health & lifestyle tracker."
+publish_to: 'none'
+version: 3.1.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+
+  # State management — simple, standard, well understood
+  provider: ^6.1.2
+
+  # Local persistence (mirrors the web app's localStorage-first model)
+  shared_preferences: ^2.2.3
+
+  # Typography matching the web app's geometric-sans brand feel
+  google_fonts: ^6.2.1
+
+  # Date/number formatting
+  intl: ^0.20.2
+
+  # HTTP client for AI chat providers
+  http: ^1.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  # flutter_launcher_icons: ^0.13.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/
+    - assets/anatomy/
+    - assets/models/
+    - assets/models/female/
+    - assets/models/male/
+    - assets/draco/
+    - assets/licenses/
+
+# Run `dart run flutter_launcher_icons` after `flutter pub get` to
+# generate real Android/iOS/web launcher icons from the brand mark.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    background_color: "#1F9D78"
+    theme_color: "#1F9D78"
+  windows:
+    generate: true
+  macos:
+    generate: true
