@@ -10,17 +10,20 @@ import '../lifestyle/lifestyle_hub_screen.dart';
 import '../medical/medical_tools_screen.dart';
 import '../extra/extra_hub_screen.dart';
 import '../settings/settings_screen.dart';
+import '../smart/synergy_dashboard_screen.dart';
+import '../smart/intelligence_panels_screen.dart';
 import '../trackers/tracker_router.dart';
 import '../../widgets/omni_logo.dart';
 import 'package:provider/provider.dart';
 
-enum ShellTab { home, body, lifestyle, medical, extra }
+enum ShellTab { home, body, lifestyle, medical, smart, extra }
 
 const _tabIcons = {
   ShellTab.home: Icons.home_outlined,
   ShellTab.body: Icons.accessibility_new_outlined,
   ShellTab.lifestyle: Icons.eco_outlined,
   ShellTab.medical: Icons.medical_services_outlined,
+  ShellTab.smart: Icons.psychology_outlined,
   ShellTab.extra: Icons.apps_outlined,
 };
 const _tabActiveIcons = {
@@ -28,6 +31,7 @@ const _tabActiveIcons = {
   ShellTab.body: Icons.accessibility_new,
   ShellTab.lifestyle: Icons.eco,
   ShellTab.medical: Icons.medical_services,
+  ShellTab.smart: Icons.psychology,
   ShellTab.extra: Icons.apps,
 };
 const _tabLabelKeys = {
@@ -35,6 +39,7 @@ const _tabLabelKeys = {
   ShellTab.body: 'nav.body',
   ShellTab.lifestyle: 'nav.lifestyle',
   ShellTab.medical: 'nav.medical',
+  ShellTab.smart: 'smart.tab_label',
   ShellTab.extra: 'nav.extra',
 };
 
@@ -142,6 +147,8 @@ class _AppShellState extends State<AppShell> {
         return const LifestyleHubScreen();
       case ShellTab.medical:
         return const MedicalToolsScreen();
+      case ShellTab.smart:
+        return const SynergyDashboardScreen();
       case ShellTab.extra:
         return const ExtraHubScreen();
     }
