@@ -5,10 +5,21 @@ import '../../core/models/organ.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import 'widgets/body_map.dart';
+import 'widgets/glb_model_viewer.dart';
 
-class BodyMapScreen extends StatelessWidget {
+enum _ViewMode { atlas2d, model3d }
+
+class BodyMapScreen extends StatefulWidget {
   final void Function(String organId) onOpenOrgan;
   const BodyMapScreen({super.key, required this.onOpenOrgan});
+
+  @override
+  State<BodyMapScreen> createState() => _BodyMapScreenState();
+}
+
+class _BodyMapScreenState extends State<BodyMapScreen> {
+  _ViewMode _viewMode = _ViewMode.atlas2d;
+  String _focusedOrganId = 'heart';
 
   HealthStatus _glucoseStatus(double v) {
     if (v < 70 || v >= 140) return HealthStatus.bad;
@@ -16,10 +27,6 @@ class BodyMapScreen extends StatelessWidget {
     return HealthStatus.warn;
   }
 
-  /// Computes the same statuses the web app derives in App.tsx:
-  /// pancreas from the last glucose reading, heart from the last BP
-  /// reading, kidneys from today's total water. Everything else
-  /// defaults to green until a tracker records data.
   Map<String, OrganStatusInfo> _liveStatuses() {
     final statuses = <String, OrganStatusInfo>{};
 
@@ -71,6 +78,9 @@ class BodyMapScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final statuses = _liveStatuses();
+    final focusedStatus = statuses[_focusedOrganId];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -90,12 +100,99 @@ class BodyMapScreen extends StatelessWidget {
           style: TextStyle(color: c.textTertiary, fontSize: 13),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 24),
-        BodyMap(
-          organs: kOrgans,
-          statuses: _liveStatuses(),
-          onNavigate: onOpenOrgan,
+        const SizedBox(height: 16),
+
+        // 2D Atlas / 3D Model view toggle
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                onTap: () => setState(() => _viewMode = _ViewMode.atlas2d),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _viewMode == _ViewMode.atlas2d ? c.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    context.t('anatomy.mode_atlas'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: _viewMode == _ViewMode.atlas2d ? c.accentText : c.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () => setState(() => _viewMode = _ViewMode.model3d),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _viewMode == _ViewMode.model3d ? c.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    context.t('anatomy.mode_3d'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: _viewMode == _ViewMode.model3d ? c.accentText : c.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 24),
+
+        if (_viewMode == _ViewMode.model3d) ...[
+          Expanded(
+            child: GlbModelViewer(
+              organId: _focusedOrganId,
+              autoRotate: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            context.t('organs.${_focusedOrganId}'),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.textPrimary),
+            textAlign: TextAlign.center,
+          ),
+          ElevatedButton.icon(
+            onPressed: () => widget.onOpenOrgan(_focusedOrganId),
+            icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+            label: Text(
+              context.t('anatomy.open_tracker'),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: c.accent,
+              foregroundColor: c.accentText,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ] else ...[
+          BodyMap(
+            organs: kOrgans,
+            statuses: statuses,
+            onNavigate: (id) {
+              setState(() => _focusedOrganId = id);
+              widget.onOpenOrgan(id);
+            },
+          ),
+        ],
       ],
     );
   }

@@ -28,11 +28,14 @@ dependencies:
   # HTTP client for AI chat providers
   http: ^1.2.1
 
+  # 3D model viewer for GLB anatomy (parity with desktop/web Three.js viewer)
+  model_viewer_plus: ^1.10.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
-  # flutter_launcher_icons: ^0.13.1
+  flutter_launcher_icons: ^0.13.1
 
 flutter:
   uses-material-design: true
