@@ -133,7 +133,7 @@ class _WeightTrackerScreenState extends State<WeightTrackerScreen> {
                         children: [
                           Text('${_entries.first.kg.toStringAsFixed(1)}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
                           const SizedBox(width: 4),
-                          Text('kg', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                          Text(context.t('common.kg'), style: TextStyle(fontSize: 12, color: c.textTertiary)),
                           if (trend != null) ...[
                             const SizedBox(width: 8),
                             Icon(trend > 0 ? Icons.arrow_upward : (trend < 0 ? Icons.arrow_downward : Icons.remove), size: 12, color: c.textMuted),

@@ -48,7 +48,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   Future<void> _newChat() async {
-    final conv = createConversation(_settings.defaultProvider);
+    final conv = createConversation(_settings.defaultProvider, context.t('ai.new_chat'));
     setState(() {
       _chats.insert(0, conv);
       _active = conv;
@@ -585,7 +585,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
             controller: _baseUrl,
             decoration: InputDecoration(
               labelText: context.t('ai.settings.base_url'),
-              hintText: 'http://localhost:1234/v1',
+              hintText: context.t('ai.settings.base_url_placeholder'),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
@@ -594,7 +594,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
             controller: _model,
             decoration: InputDecoration(
               labelText: context.t('ai.settings.model'),
-              hintText: 'gpt-3.5-turbo, llama3, ...',
+              hintText: context.t('ai.settings.model_placeholder'),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),

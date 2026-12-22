@@ -298,7 +298,7 @@ class _SkinTrackerScreenState extends State<SkinTrackerScreen> {
                       children: [
                         Text(context.t('skin.foot_check_streak'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                         const SizedBox(height: 6),
-                        Text('$_footCheckStreak days', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
+                        Text(context.t('common.days_count', {'count': '$_footCheckStreak'}), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
                       ],
                     ),
                   ),
@@ -359,16 +359,16 @@ class _SkinTrackerScreenState extends State<SkinTrackerScreen> {
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text('${w.location} · ${w.type.toUpperCase()}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                child: Text('${context.t('skin.locations.${w.location.toLowerCase()}')} · ${context.t('skin.wound_types.${w.type}').toUpperCase()}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
                               ),
                               IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _deleteWound(w.id)),
                             ],
                           ),
-                          Text('Size: ${w.sizeCm}cm · Pain level: ${w.painLevel}/5 · ${w.date}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                          Text(context.t('skin.wound_summary', {'size': '${w.sizeCm}', 'pain': '${w.painLevel}', 'date': w.date}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              Text('Healing: ${w.healingProgress.round()}%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                              Text(context.t('skin.healing_summary', {'percent': '${w.healingProgress.round()}'}), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textSecondary)),
                               Expanded(
                                 child: SliderTheme(
                                   data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5), activeTrackColor: c.brand, inactiveTrackColor: c.border),
@@ -406,16 +406,16 @@ class _SkinTrackerScreenState extends State<SkinTrackerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Checklist Date: ${d.date}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                          Text(context.t('skin.checklist_date', {'date': d.date}), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 6,
                             runSpacing: 4,
                             children: [
-                              if (d.feetChecked) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.statusGood.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)), child: Text('Feet Checked', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.statusGood))),
-                              if (d.moisturizerApplied) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(4)), child: Text('Moisturizer', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.brand))),
-                              if (d.sunscreenApplied) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(4)), child: Text('Sunscreen', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.brand))),
-                              if (d.suspiciousMole || d.drySkin || d.itching) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.statusWarn.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)), child: Text('Issues Flagged', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.statusWarn))),
+                              if (d.feetChecked) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.statusGood.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)), child: Text(context.t('skin.feet_checked'), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.statusGood))),
+                              if (d.moisturizerApplied) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(4)), child: Text(context.t('skin.moisturizer_short'), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.brand))),
+                              if (d.sunscreenApplied) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(4)), child: Text(context.t('skin.sunscreen_short'), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.brand))),
+                              if (d.suspiciousMole || d.drySkin || d.itching) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: c.statusWarn.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)), child: Text(context.t('skin.issues_flagged'), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.statusWarn))),
                             ],
                           ),
                         ],
@@ -481,19 +481,19 @@ class _AddWoundSheetState extends State<_AddWoundSheet> {
               DropdownButtonFormField<String>(
                 value: _location,
                 decoration: InputDecoration(labelText: context.t('skin.select_location')),
-                items: widget.locations.map((loc) => DropdownMenuItem(value: loc, child: Text(loc))).toList(),
+                items: widget.locations.map((loc) => DropdownMenuItem(value: loc, child: Text(context.t('skin.locations.${loc.toLowerCase()}')))).toList(),
                 onChanged: (v) => setState(() => _location = v ?? _location),
               ),
               const SizedBox(height: 14),
 
-              Text('Wound Type', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('skin.wound_type'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 children: [
                   for (final t in ['cut', 'blister', 'ulcer', 'burn', 'rash', 'other'])
                     ChoiceChip(
-                      label: Text(t.toUpperCase()),
+                      label: Text(context.t('skin.wound_types.$t').toUpperCase()),
                       selected: _type == t,
                       onSelected: (_) => setState(() => _type = t),
                       selectedColor: c.brand,
@@ -506,13 +506,13 @@ class _AddWoundSheetState extends State<_AddWoundSheet> {
 
               Row(
                 children: [
-                  Expanded(child: TextField(controller: _sizeController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Size (cm)'))),
+                  Expanded(child: TextField(controller: _sizeController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: context.t('skin.size')))),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Pain level: $_pain/5', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                        Text(context.t('skin.pain_level_value', {'pain': '$_pain'}), style: TextStyle(fontSize: 12, color: c.textSecondary)),
                         Slider(value: _pain.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _pain = v.round())),
                       ],
                     ),
@@ -599,13 +599,13 @@ class _DailyCheckSheetState extends State<_DailyCheckSheet> {
               Text(context.t('skin.daily_care'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
 
-              CheckboxListTile(title: const Text('Inspected feet for cuts/ulcers'), value: _feet, onChanged: (v) => setState(() => _feet = v ?? false)),
-              CheckboxListTile(title: const Text('Applied moisturizer'), value: _moist, onChanged: (v) => setState(() => _moist = v ?? false)),
-              CheckboxListTile(title: const Text('Applied sunscreen'), value: _sun, onChanged: (v) => setState(() => _sun = v ?? false)),
+              CheckboxListTile(title: Text(context.t('skin.inspected_feet')), value: _feet, onChanged: (v) => setState(() => _feet = v ?? false)),
+              CheckboxListTile(title: Text(context.t('skin.applied_moisturizer')), value: _moist, onChanged: (v) => setState(() => _moist = v ?? false)),
+              CheckboxListTile(title: Text(context.t('skin.applied_sunscreen')), value: _sun, onChanged: (v) => setState(() => _sun = v ?? false)),
               const Divider(height: 12),
-              CheckboxListTile(title: const Text('Noticed dry skin'), value: _dry, onChanged: (v) => setState(() => _dry = v ?? false)),
-              CheckboxListTile(title: const Text('Noticed itching / redness'), value: _itch, onChanged: (v) => setState(() => _itch = v ?? false)),
-              CheckboxListTile(title: const Text('Noticed suspicious mole'), value: _mole, onChanged: (v) => setState(() => _mole = v ?? false)),
+              CheckboxListTile(title: Text(context.t('skin.noticed_dry_skin')), value: _dry, onChanged: (v) => setState(() => _dry = v ?? false)),
+              CheckboxListTile(title: Text(context.t('skin.noticed_itching')), value: _itch, onChanged: (v) => setState(() => _itch = v ?? false)),
+              CheckboxListTile(title: Text(context.t('skin.noticed_mole')), value: _mole, onChanged: (v) => setState(() => _mole = v ?? false)),
 
               const SizedBox(height: 10),
               TextField(controller: _notesController, decoration: InputDecoration(labelText: context.t('common.notes'))),

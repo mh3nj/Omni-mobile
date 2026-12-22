@@ -260,7 +260,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(item['name']?.toString() ?? 'Food', style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                            Text(item['name']?.toString() ?? context.t('food.unknown_name'), style: TextStyle(fontSize: 13, color: c.textSecondary)),
                             Text('${item['quantity']} ${item['unit']}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textPrimary)),
                           ],
                         ),
@@ -325,7 +325,7 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary),
                           ),
-                          Text('${log.totalCarbs.round()}g carbs · ${log.date}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                          Text(context.t('food.carbs_summary', {'carbs': '${log.totalCarbs.round()}', 'date': log.date}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                         ],
                       ),
                     ),
@@ -414,7 +414,7 @@ class _AddMealSheetState extends State<_AddMealSheet> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: TextField(controller: _carbsController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Carbs (g)')),
+                    child: TextField(controller: _carbsController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('food.carbs_g'))),
                   ),
                   IconButton(icon: Icon(Icons.add_circle, color: c.brand), onPressed: _addFoodItem),
                 ],

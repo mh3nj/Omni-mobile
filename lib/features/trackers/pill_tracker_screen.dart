@@ -307,7 +307,7 @@ class _PillTrackerScreenState extends State<PillTrackerScreen> {
                                       decoration: isTaken ? TextDecoration.lineThrough : null,
                                     ),
                                   ),
-                                  Text('${m.dosage} · at $timeStr', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                                  Text(context.t('pill.dosage_at_time', {'dosage': m.dosage, 'time': timeStr}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                                 ],
                               ),
                             ),
@@ -357,8 +357,8 @@ class _PillTrackerScreenState extends State<PillTrackerScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Stock: ${m.remainingStock} / ${m.totalStock} pills', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                          Text('~${m.daysLeft} days left', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: m.daysLeft <= 5 ? c.statusWarn : c.statusGood)),
+                          Text(context.t('pill.stock_summary', {'remaining': '${m.remainingStock}', 'total': '${m.totalStock}'}), style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                          Text(context.t('pill.days_left', {'count': '${m.daysLeft}'}), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: m.daysLeft <= 5 ? c.statusWarn : c.statusGood)),
                         ],
                       ),
                     ],
@@ -418,12 +418,12 @@ class _AddMedicationSheetState extends State<_AddMedicationSheet> {
                 children: [
                   Expanded(child: TextField(controller: _dosageController, decoration: InputDecoration(labelText: context.t('pill.dosage_placeholder')))),
                   const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: _stockController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stock (pills)'))),
+                  Expanded(child: TextField(controller: _stockController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('pill.stock_pills')))),
                 ],
               ),
               const SizedBox(height: 14),
 
-              Text('Timing Instructions', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('pill.timing_instructions'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,

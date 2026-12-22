@@ -154,7 +154,7 @@ class _LargeIntestineTrackerScreenState extends State<LargeIntestineTrackerScree
           child: ElevatedButton.icon(
             onPressed: () => _openAddSheet(existing: todayLog),
             icon: const Icon(Icons.add, size: 18),
-            label: Text(todayLog != null ? 'Edit Log for $_selectedDate' : 'Add Colon Log for $_selectedDate'),
+            label: Text(todayLog != null ? context.t('common.edit_log_for', {'date': _selectedDate}) : context.t('large_intestine.add_log_for', {'date': _selectedDate})),
           ),
         ),
         const SizedBox(height: 22),
@@ -167,14 +167,14 @@ class _LargeIntestineTrackerScreenState extends State<LargeIntestineTrackerScree
               children: [
                 Row(
                   children: [
-                    Text('Log for $_selectedDate', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('common.log_for', {'date': _selectedDate}), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
                     const Spacer(),
                     IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(todayLog.id)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('Bristol Stool Type: Type ${todayLog.bristolType} · Bloating: ${todayLog.bloatingSeverity}/5', style: TextStyle(fontSize: 13, color: c.textSecondary)),
-                Text('Cramping: ${todayLog.abdominalCramping ? 'Yes' : 'No'} · Triggers: ${todayLog.foodTriggers ?? 'None'}', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                Text(context.t('large_intestine.today_bristol_bloating', {'type': '${todayLog.bristolType}', 'bloating': '${todayLog.bloatingSeverity}'}), style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                Text(context.t('large_intestine.today_cramping_triggers', {'cramping': todayLog.abdominalCramping ? context.t('common.yes') : context.t('common.no'), 'triggers': todayLog.foodTriggers ?? context.t('common.none')}), style: TextStyle(fontSize: 12, color: c.textTertiary)),
                 if (todayLog.notes != null) ...[
                   const SizedBox(height: 6),
                   Text('"${todayLog.notes}"', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.textMuted)),
@@ -185,7 +185,7 @@ class _LargeIntestineTrackerScreenState extends State<LargeIntestineTrackerScree
           const SizedBox(height: 22),
         ],
 
-        Text('History (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        Text(context.t('common.history_count', {'count': '${_entries.length}'}), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 10),
         if (_entries.isEmpty)
           Padding(
@@ -205,8 +205,8 @@ class _LargeIntestineTrackerScreenState extends State<LargeIntestineTrackerScree
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${e.date} · Bristol Type ${e.bristolType}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              Text('Bloating: ${e.bloatingSeverity}/5 · Cramping: ${e.abdominalCramping ? 'Yes' : 'No'}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                              Text(context.t('large_intestine.history_bristol', {'date': '${e.date}', 'type': '${e.bristolType}'}), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
+                              Text(context.t('large_intestine.history_bloating_cramping', {'bloating': '${e.bloatingSeverity}', 'cramping': e.abdominalCramping ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                             ],
                           ),
                         ),
@@ -275,26 +275,26 @@ class _AddColonSheetState extends State<_AddColonSheet> {
             children: [
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 18),
-              Text('Large Intestine Log (${widget.selectedDate})', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              Text(context.t('large_intestine.log_title_date', {'date': widget.selectedDate}), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
 
-              Text('Bristol Stool Scale Type: $_bristolType (1=Hard, 4=Ideal, 7=Liquid)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('large_intestine.bristol_slider', {'type': '$_bristolType'}), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               Slider(value: _bristolType.toDouble(), min: 1, max: 7, divisions: 6, onChanged: (v) => setState(() => _bristolType = v.round())),
               const SizedBox(height: 10),
 
-              Text('Bloating / Gas Severity: $_bloatingSeverity/5', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('large_intestine.bloating_severity', {'severity': '$_bloatingSeverity'}), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               Slider(value: _bloatingSeverity.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _bloatingSeverity = v.round())),
               const SizedBox(height: 10),
 
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Abdominal cramping / pain present'),
+                title: Text(context.t('large_intestine.cramping_present')),
                 value: _abdominalCramping,
                 onChanged: (v) => setState(() => _abdominalCramping = v ?? false),
               ),
 
               const SizedBox(height: 14),
-              TextField(controller: _triggersController, decoration: const InputDecoration(labelText: 'Suspected Food Triggers (e.g., dairy, gluten)')),
+              TextField(controller: _triggersController, decoration: InputDecoration(labelText: context.t('large_intestine.food_triggers_placeholder'))),
               const SizedBox(height: 10),
               TextField(controller: _notesController, decoration: InputDecoration(labelText: context.t('common.notes')), maxLines: 2),
               const SizedBox(height: 18),

@@ -203,9 +203,9 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Non-Smoking Streak', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                    Text(context.t('lungs.non_smoking_streak'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                     const SizedBox(height: 6),
-                    Text('$_nonSmokingStreak days', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.statusGood)),
+                    Text(context.t('common.days_count', {'count': '$_nonSmokingStreak'}), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.statusGood)),
                   ],
                 ),
               ),
@@ -216,7 +216,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Average SpO2', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                    Text(context.t('lungs.average_spo2'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                     const SizedBox(height: 6),
                     Text(_avgOxygen > 0 ? '$_avgOxygen%' : '—', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
                   ],
@@ -232,7 +232,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
           child: ElevatedButton.icon(
             onPressed: () => _openAddSheet(existing: todayLog),
             icon: const Icon(Icons.add, size: 18),
-            label: Text(todayLog != null ? 'Edit Log for $_selectedDate' : 'Add Lungs Log for $_selectedDate'),
+            label: Text(todayLog != null ? context.t('common.edit_log_for', {'date': _selectedDate}) : context.t('lungs.add_log_for', {'date': _selectedDate})),
           ),
         ),
         const SizedBox(height: 22),
@@ -246,7 +246,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
               children: [
                 Row(
                   children: [
-                    Text('Log for $_selectedDate', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('common.log_for', {'date': _selectedDate}), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
                     const Spacer(),
                     IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(todayLog.id)),
                   ],
@@ -261,7 +261,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Oxygen (SpO2)', style: TextStyle(fontSize: 10.5, color: c.textMuted)),
+                            Text(context.t('lungs.oxygen_spo2'), style: TextStyle(fontSize: 10.5, color: c.textMuted)),
                             const SizedBox(height: 2),
                             Text(todayLog.oxygenSaturation != null ? '${todayLog.oxygenSaturation}%' : '—', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.brand)),
                           ],
@@ -276,7 +276,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Resting Breath', style: TextStyle(fontSize: 10.5, color: c.textMuted)),
+                            Text(context.t('lungs.resting_breath'), style: TextStyle(fontSize: 10.5, color: c.textMuted)),
                             const SizedBox(height: 2),
                             Text(todayLog.restingBreathRate != null ? '${todayLog.restingBreathRate} bpm' : '—', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
                           ],
@@ -286,7 +286,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text('Smoking: ${todayLog.smokingStatus} · Cough: ${todayLog.coughType}', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                Text(context.t('lungs.today_smoking_cough', {'smoking': context.t('lungs.smoking.${todayLog.smokingStatus}'), 'cough': context.t('lungs.cough.${todayLog.coughType}')}), style: TextStyle(fontSize: 12, color: c.textSecondary)),
                 if (todayLog.symptoms.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Wrap(
@@ -308,7 +308,7 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
           const SizedBox(height: 22),
         ],
 
-        Text('History (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        Text(context.t('common.history_count', {'count': '${_entries.length}'}), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 10),
         if (_entries.isEmpty)
           Padding(
@@ -328,8 +328,8 @@ class _LungsTrackerScreenState extends State<LungsTrackerScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${e.date} · SpO2: ${e.oxygenSaturation != null ? '${e.oxygenSaturation}%' : '—'}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              Text('Smoking: ${e.smokingStatus} · Cough: ${e.coughType}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                              Text(context.t('lungs.history_spo2', {'date': '${e.date}', 'value': e.oxygenSaturation != null ? '${e.oxygenSaturation}%' : '—'}), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
+                              Text(context.t('lungs.today_smoking_cough', {'smoking': context.t('lungs.smoking.${e.smokingStatus}'), 'cough': context.t('lungs.cough.${e.coughType}')}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                             ],
                           ),
                         ),
@@ -410,27 +410,27 @@ class _AddLungsSheetState extends State<_AddLungsSheet> {
             children: [
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 18),
-              Text('Lungs Log (${widget.selectedDate})', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              Text(context.t('lungs.log_title_date', {'date': widget.selectedDate}), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
 
               Row(
                 children: [
-                  Expanded(child: TextField(controller: _spo2Controller, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Oxygen Saturation (SpO2 %)'))),
+                  Expanded(child: TextField(controller: _spo2Controller, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('lungs.spo2_placeholder')))),
                   const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: _restRateController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Resting Breath (bpm)'))),
+                  Expanded(child: TextField(controller: _restRateController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('lungs.resting_breath_bpm')))),
                 ],
               ),
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(child: TextField(controller: _exRateController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Exercise Breath (bpm)'))),
+                  Expanded(child: TextField(controller: _exRateController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('lungs.exercise_breath_bpm')))),
                   const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: _exMinController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Exercise (min)'))),
+                  Expanded(child: TextField(controller: _exMinController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('lungs.exercise_minutes')))),
                 ],
               ),
               const SizedBox(height: 14),
 
-              Text('Smoking Status', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('lungs.smoking_status'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -448,7 +448,7 @@ class _AddLungsSheetState extends State<_AddLungsSheet> {
               ),
               const SizedBox(height: 14),
 
-              Text('Cough Type', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('lungs.cough_type'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -467,12 +467,12 @@ class _AddLungsSheetState extends State<_AddLungsSheet> {
               const SizedBox(height: 10),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Performed Breathing Exercises'),
+                title: Text(context.t('lungs.performed_breathing_exercises')),
                 value: _breathingExercises,
                 onChanged: (v) => setState(() => _breathingExercises = v ?? false),
               ),
 
-              Text('Symptoms', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('lungs.symptoms_title'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,

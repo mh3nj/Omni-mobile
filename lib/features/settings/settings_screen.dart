@@ -248,7 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 Divider(height: 1, color: c.border),
                 _RadioRow(
-                  label: 'System',
+                  label: context.t('settings.theme_system'),
                   icon: Icons.settings_suggest_outlined,
                   selected: theme.activeTheme == null && theme.mode == ThemeMode.system,
                   onTap: () => context.read<ThemeController>().setMode(ThemeMode.system),
@@ -316,7 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ..._peers.entries.map((e) => ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(e.key, style: TextStyle(fontSize: 13, color: c.textPrimary)),
-                          subtitle: Text('Last seen ${_formatAgo(e.value)}', style: TextStyle(fontSize: 10.5, color: c.textMuted)),
+                          subtitle: Text(context.t('settings.last_seen', {'when': _formatAgo(e.value, context)}), style: TextStyle(fontSize: 10.5, color: c.textMuted)),
                           trailing: ElevatedButton(
                             onPressed: _connectedHost == e.key ? null : () => _connectToPeer(e.key),
                             child: Text(_connectedHost == e.key ? context.t('sync.connected') : context.t('sync.connect')),
@@ -422,13 +422,13 @@ class _RadioRow extends StatelessWidget {
   }
 }
 
-String _formatAgo(DateTime dt) {
+String _formatAgo(DateTime dt, BuildContext context) {
   final diff = DateTime.now().difference(dt);
-  if (diff.inSeconds < 10) return 'just now';
-  if (diff.inMinutes < 1) return '${diff.inSeconds}s ago';
-  if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-  if (diff.inDays < 1) return '${diff.inHours}h ago';
-  return '${diff.inDays}d ago';
+  if (diff.inSeconds < 10) return context.t('settings.just_now');
+  if (diff.inMinutes < 1) return context.t('settings.seconds_ago', {'count': '${diff.inSeconds}'});
+  if (diff.inHours < 1) return context.t('settings.minutes_ago', {'count': '${diff.inMinutes}'});
+  if (diff.inDays < 1) return context.t('settings.hours_ago', {'count': '${diff.inHours}'});
+  return context.t('settings.days_ago', {'count': '${diff.inDays}'});
 }
 
 class _ConflictRow extends StatelessWidget {

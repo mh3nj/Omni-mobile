@@ -144,9 +144,9 @@ Future<void> saveSettings(AiSettings settings) async {
   await LocalStore.instance.setString(kAiSettingsKey, jsonEncode(settings.toJson()));
 }
 
-AiConversation createConversation(String provider) => AiConversation(
+AiConversation createConversation(String provider, String title) => AiConversation(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      title: 'New Chat',
+      title: title,
       messages: [],
       provider: provider,
       createdAt: DateTime.now(),

@@ -154,7 +154,7 @@ class _SpleenTrackerScreenState extends State<SpleenTrackerScreen> {
           child: ElevatedButton.icon(
             onPressed: () => _openAddSheet(existing: todayLog),
             icon: const Icon(Icons.add, size: 18),
-            label: Text(todayLog != null ? 'Edit Log for $_selectedDate' : 'Add Spleen Log for $_selectedDate'),
+            label: Text(todayLog != null ? context.t('common.edit_log_for', {'date': _selectedDate}) : context.t('spleen.add_log_for', {'date': _selectedDate})),
           ),
         ),
         const SizedBox(height: 22),
@@ -167,14 +167,14 @@ class _SpleenTrackerScreenState extends State<SpleenTrackerScreen> {
               children: [
                 Row(
                   children: [
-                    Text('Log for $_selectedDate', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('common.log_for', {'date': _selectedDate}), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
                     const Spacer(),
                     IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(todayLog.id)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('Upper Left Pain: ${todayLog.upperLeftPain}/5 · Fullness: ${todayLog.abdominalFullness ? 'Yes' : 'No'}', style: TextStyle(fontSize: 13, color: c.textSecondary)),
-                Text('Frequent Infections: ${todayLog.frequentInfections ? 'Yes' : 'No'} · Easy Bruising: ${todayLog.easyBruising ? 'Yes' : 'No'}', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                Text(context.t('spleen.today_pain_fullness', {'pain': '${todayLog.upperLeftPain}', 'fullness': todayLog.abdominalFullness ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                Text(context.t('spleen.today_infections_bruising', {'infections': todayLog.frequentInfections ? context.t('common.yes') : context.t('common.no'), 'bruising': todayLog.easyBruising ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 12, color: c.textTertiary)),
                 if (todayLog.notes != null) ...[
                   const SizedBox(height: 6),
                   Text('"${todayLog.notes}"', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.textMuted)),
@@ -185,7 +185,7 @@ class _SpleenTrackerScreenState extends State<SpleenTrackerScreen> {
           const SizedBox(height: 22),
         ],
 
-        Text('History (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        Text(context.t('common.history_count', {'count': '${_entries.length}'}), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 10),
         if (_entries.isEmpty)
           Padding(
@@ -205,8 +205,8 @@ class _SpleenTrackerScreenState extends State<SpleenTrackerScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${e.date} · LUQ Pain: ${e.upperLeftPain}/5', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              Text('Fullness: ${e.abdominalFullness ? 'Yes' : 'No'} · Bruising: ${e.easyBruising ? 'Yes' : 'No'}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                              Text(context.t('spleen.history_luq_pain', {'date': '${e.date}', 'pain': '${e.upperLeftPain}'}), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
+                              Text(context.t('spleen.history_fullness_bruising', {'fullness': e.abdominalFullness ? context.t('common.yes') : context.t('common.no'), 'bruising': e.easyBruising ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                             ],
                           ),
                         ),
@@ -274,28 +274,28 @@ class _AddSpleenSheetState extends State<_AddSpleenSheet> {
             children: [
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 18),
-              Text('Spleen Log (${widget.selectedDate})', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              Text(context.t('spleen.log_title_date', {'date': widget.selectedDate}), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
 
-              Text('Upper Left Abdomen Pain: $_upperLeftPain/5', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('spleen.upper_left_pain', {'pain': '$_upperLeftPain'}), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               Slider(value: _upperLeftPain.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _upperLeftPain = v.round())),
               const SizedBox(height: 10),
 
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Feeling of abdominal fullness / early satiety'),
+                title: Text(context.t('spleen.fullness_early_satiety')),
                 value: _abdominalFullness,
                 onChanged: (v) => setState(() => _abdominalFullness = v ?? false),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Frequent infections / lowered immunity'),
+                title: Text(context.t('spleen.infections_lowered_immunity')),
                 value: _frequentInfections,
                 onChanged: (v) => setState(() => _frequentInfections = v ?? false),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Easy bruising or prolonged bleeding'),
+                title: Text(context.t('spleen.bruising_bleeding')),
                 value: _easyBruising,
                 onChanged: (v) => setState(() => _easyBruising = v ?? false),
               ),

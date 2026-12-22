@@ -149,7 +149,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                       OutlinedButton.icon(
                         onPressed: () => _copyBriefMarkdown(visitBrief),
                         icon: Icon(_copiedBrief ? Icons.check : Icons.copy, size: 14),
-                        label: Text(_copiedBrief ? 'Copied' : 'Copy Brief .md', style: const TextStyle(fontSize: 11)),
+                        label: Text(_copiedBrief ? context.t('common.copied') : context.t('doctor.copy_brief_md'), style: const TextStyle(fontSize: 11)),
                         style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
                       ),
                     ],
@@ -162,7 +162,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                   const SizedBox(height: 12),
 
                   if (visitBrief.vitals.isNotEmpty) ...[
-                    Text('Vitals Summary', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.brand)),
+                    Text(context.t('doctor.vitals_summary'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.brand)),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
@@ -180,7 +180,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                   ],
 
                   if (visitBrief.suggestedQuestions.isNotEmpty) ...[
-                    Text('Suggested Doctor Questions', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
+                    Text(context.t('doctor.suggested_questions'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
                     const SizedBox(height: 4),
                     for (var i = 0; i < visitBrief.suggestedQuestions.length; i++)
                       Padding(

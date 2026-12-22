@@ -7,6 +7,25 @@ import '../../core/storage/omni_data.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
 
+String _evTitle(BuildContext context, ReplayEvent ev) =>
+    (ev.titleKey == null ? ev.title : context.t(ev.titleKey!, ev.params)).trim();
+
+String _evSummary(BuildContext context, ReplayEvent ev) {
+  if (ev.category == 'food' && ev.params.containsKey('carbs')) {
+    final parts = <String>[];
+    final kcal = ev.params['calories'] ?? '';
+    final carbs = ev.params['carbs'] ?? '';
+    final notes = ev.params['notes'] ?? '';
+    if (kcal.isNotEmpty) parts.add(context.t('intel.event_food_kcal', {'value': kcal}));
+    if (carbs.isNotEmpty) parts.add(context.t('intel.event_food_carbs', {'value': carbs}));
+    if (notes.isNotEmpty) parts.add(notes);
+    return parts.join(' · ');
+  }
+  return ev.summaryKey == null ? ev.summary : context.t(ev.summaryKey!, ev.params);
+}
+
+
+
 /// Three evidence-first offline intelligence panels ported from
 /// `IntelligencePanels.tsx`: 72h root-cause replay, N-of-1 experiments,
 /// and lab drift velocity + doctor visit brief. All read real local data.
@@ -171,7 +190,7 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    ev.title,
+                                    _evTitle(context, ev),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
@@ -183,9 +202,9 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                                 ),
                               ],
                             ),
-                            if (ev.summary.isNotEmpty)
+                            if (_evSummary(context, ev).isNotEmpty)
                               Text(
-                                ev.summary,
+                                _evSummary(context, ev),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 11, color: c.textSecondary),
@@ -220,7 +239,7 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
                     ),
                     Text(
-                      '${activeTrigger.title} · ${activeTrigger.isoDate.length >= 16 ? activeTrigger.isoDate.substring(0, 16).replaceFirst('T', ' ') : activeTrigger.isoDate}',
+                      '${_evTitle(context, activeTrigger)} · ${activeTrigger.isoDate.length >= 16 ? activeTrigger.isoDate.substring(0, 16).replaceFirst('T', ' ') : activeTrigger.isoDate}',
                       style: TextStyle(fontSize: 11, color: c.textMuted),
                     ),
                   ],
@@ -360,14 +379,14 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              ev.title,
+                              _evTitle(context, ev),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary),
                             ),
-                            if (ev.summary.isNotEmpty)
+                            if (_evSummary(context, ev).isNotEmpty)
                               Text(
-                                ev.summary,
+                                _evSummary(context, ev),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 11, color: c.textSecondary),
@@ -563,15 +582,15 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
               for (final tpl in kExperimentTemplates)
                 OutlinedButton(
                   onPressed: () => _createExperiment(
-                    title: tpl.title,
-                    hypothesis: tpl.hypothesis,
+                    title: context.t(tpl.titleKey),
+                    hypothesis: context.t(tpl.hypothesisKey),
                     metric: tpl.metric,
                     goalDirection: tpl.goalDirection,
                     durationDays: tpl.durationDays,
                   ),
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
                   child: Text(
-                    '+ ${tpl.title} (${tpl.durationDays}d)',
+                    context.t('intel.exp_template_button', {'title': context.t(tpl.titleKey), 'days': '${tpl.durationDays}'}),
                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -612,7 +631,7 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                       for (final entry in kExperimentMetricMeta.entries)
                         DropdownMenuItem(
                           value: entry.key,
-                          child: Text('${entry.value.label} (${entry.value.unit})', style: const TextStyle(fontSize: 12)),
+                          child: Text('${context.t('intel.metric_${entry.key}')} (${entry.value.unit})', style: const TextStyle(fontSize: 12)),
                         ),
                     ],
                     onChanged: (v) {
@@ -753,7 +772,7 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${meta?.label ?? ev.experiment.metric} · ${ev.experiment.startDate} → ${ev.endDate}',
+                      '${meta != null ? context.t('intel.metric_${ev.experiment.metric}') : ev.experiment.metric} · ${ev.experiment.startDate} → ${ev.endDate}',
                       style: TextStyle(fontSize: 11, color: c.textMuted),
                     ),
                   ],
@@ -1036,7 +1055,7 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                   });
                 },
                 icon: Icon(_copied ? Icons.check : Icons.copy_outlined, size: 14),
-                label: Text(_copied ? 'Copied' : 'Copy', style: const TextStyle(fontSize: 11)),
+                label: Text(_copied ? context.t('common.copied') : context.t('common.copy'), style: const TextStyle(fontSize: 11)),
                 style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), minimumSize: Size.zero),
               ),
             ],

@@ -201,7 +201,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
                   children: [
                     Text(context.t('dental.brushing_streak'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                     const SizedBox(height: 6),
-                    Text('$brushStreak days', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
+                    Text(context.t('common.days_count', {'count': '$brushStreak'}), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
                   ],
                 ),
               ),
@@ -214,7 +214,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
                   children: [
                     Text(context.t('dental.flossing_streak'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                     const SizedBox(height: 6),
-                    Text('${_streakFor('flossed')} days', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.statusGood)),
+                    Text(context.t('common.days_count', {'count': '${_streakFor('flossed')}'}), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.statusGood)),
                   ],
                 ),
               ),
@@ -258,11 +258,11 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('32-Tooth Visual Anatomy Map', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+            Text(context.t('dental.tooth_map_title'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
             ElevatedButton.icon(
               onPressed: _openAddIssueSheet,
               icon: const Icon(Icons.add, size: 15),
-              label: const Text('Add Issue', style: TextStyle(fontSize: 11.5)),
+              label: Text(context.t('dental.add_issue'), style: TextStyle(fontSize: 11.5)),
               style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
             ),
           ],
@@ -273,7 +273,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('UPPER JAW (#1 to #16)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
+              Text(context.t('dental.upper_jaw'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
               const SizedBox(height: 6),
               SizedBox(
                 height: 40,
@@ -308,7 +308,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text('LOWER JAW (#17 to #32)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
+              Text(context.t('dental.lower_jaw'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
               const SizedBox(height: 6),
               SizedBox(
                 height: 40,
@@ -348,7 +348,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
         const SizedBox(height: 12),
 
         if (_teethIssues.isNotEmpty) ...[
-          Text('Flagged Tooth Issues', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
+          Text(context.t('dental.flagged_issues'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
           const SizedBox(height: 6),
           for (var i = 0; i < _teethIssues.length; i++)
             Padding(
@@ -381,7 +381,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
             OutlinedButton.icon(
               onPressed: _openAddDentistVisitSheet,
               icon: const Icon(Icons.medical_services_outlined, size: 14),
-              label: const Text('Log Visit', style: TextStyle(fontSize: 11.5)),
+              label: Text(context.t('dental.log_visit'), style: TextStyle(fontSize: 11.5)),
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
             ),
           ],
@@ -390,7 +390,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
         if (_dentistVisits.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text('No dentist visits recorded yet.', style: TextStyle(color: c.textMuted, fontSize: 12)),
+            child: Text(context.t('dental.no_visits'), style: TextStyle(color: c.textMuted, fontSize: 12)),
           )
         else
           for (final v in _dentistVisits)
@@ -400,7 +400,7 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(v['doctor']?.toString() ?? 'Dentist Visit', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(v['doctor']?.toString() ?? context.t('dental.dentist_visit'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
                     const SizedBox(height: 2),
                     Text('${v['date']} · ${v['findings'] ?? ''}', style: TextStyle(fontSize: 12, color: c.textSecondary)),
                   ],
@@ -453,21 +453,21 @@ class _AddTeethIssueSheetState extends State<_AddTeethIssueSheet> {
           children: [
             Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
             const SizedBox(height: 18),
-            Text('Add Tooth Issue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+            Text(context.t('dental.add_tooth_issue'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
             const SizedBox(height: 16),
 
             DropdownButtonFormField<int>(
               value: _toothNum,
-              decoration: const InputDecoration(labelText: 'Select Tooth (#1 to #32)'),
-              items: List.generate(32, (i) => i + 1).map((n) => DropdownMenuItem(value: n, child: Text('Tooth #$n (${n <= 16 ? "Upper" : "Lower"})'))).toList(),
+              decoration: InputDecoration(labelText: context.t('dental.select_tooth')),
+              items: List.generate(32, (i) => i + 1).map((n) => DropdownMenuItem(value: n, child: Text(context.t('dental.tooth_option', {'n': '$n', 'jaw': context.t(n <= 16 ? 'dental.jaw_upper' : 'dental.jaw_lower')})))).toList(),
               onChanged: (v) => setState(() => _toothNum = v ?? 1),
             ),
             const SizedBox(height: 14),
 
-            TextField(controller: _issueController, autofocus: true, decoration: const InputDecoration(labelText: 'Issue (e.g., sensitivity, cavity, pain)')),
+            TextField(controller: _issueController, autofocus: true, decoration: InputDecoration(labelText: context.t('dental.issue_placeholder'))),
             const SizedBox(height: 14),
 
-            Text('Severity (1 = Mild, 5 = Severe)', style: TextStyle(fontSize: 12, color: c.textSecondary)),
+            Text(context.t('dental.severity_hint'), style: TextStyle(fontSize: 12, color: c.textSecondary)),
             Slider(value: _severity.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _severity = v.round())),
             const SizedBox(height: 18),
 
@@ -525,12 +525,12 @@ class _AddDentistVisitSheetState extends State<_AddDentistVisitSheet> {
           children: [
             Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
             const SizedBox(height: 18),
-            Text('Log Dentist Visit', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+            Text(context.t('dental.log_dentist_visit'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
             const SizedBox(height: 16),
 
-            TextField(controller: _doctorController, autofocus: true, decoration: const InputDecoration(labelText: 'Dentist Name / Clinic')),
+            TextField(controller: _doctorController, autofocus: true, decoration: InputDecoration(labelText: context.t('dental.dentist_clinic'))),
             const SizedBox(height: 14),
-            TextField(controller: _findingsController, decoration: const InputDecoration(labelText: 'Findings / Treatment Details')),
+            TextField(controller: _findingsController, decoration: InputDecoration(labelText: context.t('dental.findings_details'))),
             const SizedBox(height: 18),
 
             SizedBox(

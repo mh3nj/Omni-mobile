@@ -66,7 +66,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
               TextField(
                 controller: controller,
                 maxLines: 6,
-                decoration: const InputDecoration(hintText: '{"omni_glucose": "...", ...}'),
+                decoration: InputDecoration(hintText: context.t('cloud.import_hint')),
               ),
               const SizedBox(height: 16),
               SizedBox(

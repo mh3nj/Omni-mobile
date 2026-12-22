@@ -206,7 +206,7 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: textController,
-                    decoration: const InputDecoration(labelText: 'Hex', isDense: true),
+                    decoration: InputDecoration(labelText: context.t('theme_studio.hex'), isDense: true),
                     onChanged: (v) {
                       final parsed = Mh3njTheme.parseHex(v, fallback: selected);
                       setLocal(() => selected = parsed);
@@ -434,7 +434,7 @@ class _ThemeStudioScreenState extends State<ThemeStudioScreen> {
                           Text(context.t('theme_studio.active_theme'),
                               style: TextStyle(fontSize: 11, color: c.textMuted)),
                           const SizedBox(height: 2),
-                          Text(active?.name ?? 'Classic',
+                          Text(active?.name ?? context.t('theme_studio.classic'),
                               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
                         ],
                       ),

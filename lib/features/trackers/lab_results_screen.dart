@@ -158,7 +158,7 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
                   const SizedBox(height: 12),
 
                   if (driftMarkers.isEmpty)
-                    Text('No lab data logged yet.', style: TextStyle(fontSize: 12, color: c.textMuted))
+                    Text(context.t('lab.no_data_logged'), style: TextStyle(fontSize: 12, color: c.textMuted))
                   else
                     for (final m in driftMarkers.take(5))
                       Padding(

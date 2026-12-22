@@ -58,6 +58,9 @@ class ReplayEvent {
   final String summary;
   final String severity; // normal | warn | critical
   final double? numericValue;
+  final String? titleKey;
+  final String? summaryKey;
+  final Map<String, String> params;
 
   const ReplayEvent({
     required this.id,
@@ -69,6 +72,9 @@ class ReplayEvent {
     required this.summary,
     required this.severity,
     this.numericValue,
+    this.titleKey,
+    this.summaryKey,
+    this.params = const {},
   });
 }
 
@@ -130,6 +136,8 @@ const Map<String, ExperimentMetricMeta> kExperimentMetricMeta = {
 class ExperimentTemplate {
   final String title;
   final String hypothesis;
+  final String titleKey;
+  final String hypothesisKey;
   final String metric;
   final String goalDirection;
   final int durationDays;
@@ -137,6 +145,8 @@ class ExperimentTemplate {
   const ExperimentTemplate({
     required this.title,
     required this.hypothesis,
+    required this.titleKey,
+    required this.hypothesisKey,
     required this.metric,
     required this.goalDirection,
     required this.durationDays,
@@ -147,6 +157,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ExperimentTemplate(
     title: 'No caffeine after 2:00 PM',
     hypothesis: 'Cutting afternoon caffeine should raise sleep quality and reduce bedtime alertness.',
+    titleKey: 'intel.tpl_no_caffeine_title',
+    hypothesisKey: 'intel.tpl_no_caffeine_hyp',
     metric: 'sleep_quality',
     goalDirection: 'higher',
     durationDays: 14,
@@ -154,6 +166,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ExperimentTemplate(
     title: '2.5 L daily hydration floor',
     hypothesis: 'Consistent hydration should stabilize systolic blood pressure.',
+    titleKey: 'intel.tpl_hydration_title',
+    hypothesisKey: 'intel.tpl_hydration_hyp',
     metric: 'bp_systolic',
     goalDirection: 'lower',
     durationDays: 14,
@@ -161,6 +175,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ExperimentTemplate(
     title: '15-min post-meal walk',
     hypothesis: 'Light movement after meals should lower average glucose readings.',
+    titleKey: 'intel.tpl_walk_title',
+    hypothesisKey: 'intel.tpl_walk_hyp',
     metric: 'glucose',
     goalDirection: 'lower',
     durationDays: 14,
@@ -168,6 +184,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ExperimentTemplate(
     title: 'Screen-free wind-down hour',
     hypothesis: 'Removing bright screens before bed should extend total sleep duration.',
+    titleKey: 'intel.tpl_winddown_title',
+    hypothesisKey: 'intel.tpl_winddown_hyp',
     metric: 'sleep_duration',
     goalDirection: 'higher',
     durationDays: 10,
@@ -478,6 +496,9 @@ class IntelligenceEngine {
       required String summary,
       required String severity,
       double? numericValue,
+      String? titleKey,
+      String? summaryKey,
+      Map<String, String> params = const {},
     }) {
       final ts = time.millisecondsSinceEpoch;
       events.add(ReplayEvent(
@@ -490,6 +511,9 @@ class IntelligenceEngine {
         summary: summary,
         severity: severity,
         numericValue: numericValue,
+        titleKey: titleKey,
+        summaryKey: summaryKey,
+        params: params,
       ));
     }
 
@@ -514,7 +538,15 @@ class IntelligenceEngine {
         category: 'bp',
         organId: 'heart',
         title: 'BP $sys/$dia mmHg',
+        titleKey: 'intel.event_bp_title',
         summary: pulse != null ? '${_num(pulse).round()} bpm${notes.isNotEmpty ? ' · $notes' : ''}' : notes,
+        summaryKey: pulse != null ? 'intel.event_bp_summary' : null,
+        params: {
+          'systolic': '$sys',
+          'diastolic': '$dia',
+          if (pulse != null) 'pulse': '${_num(pulse).round()}',
+          if (pulse != null) 'notes': notes.isNotEmpty ? ' · $notes' : '',
+        },
         severity: severity,
         numericValue: sys.toDouble(),
       );
@@ -534,7 +566,9 @@ class IntelligenceEngine {
         category: 'glucose',
         organId: 'pancreas',
         title: 'Glucose ${val.round()} mg/dL',
+        titleKey: 'intel.event_glucose_title',
         summary: (e['context'] ?? e['notes'] ?? '').toString(),
+        params: {'value': '${val.round()}'},
         severity: severity,
         numericValue: val,
       );
@@ -559,7 +593,14 @@ class IntelligenceEngine {
         category: 'sleep',
         organId: 'brain',
         title: 'Sleep ${dur.toStringAsFixed(1)}h',
+        titleKey: 'intel.event_sleep_title',
         summary: qual != null ? 'Quality ${qual.round()}%${notes.isNotEmpty ? ' · $notes' : ''}' : notes,
+        summaryKey: qual != null ? 'intel.event_sleep_summary' : null,
+        params: {
+          'hours': dur.toStringAsFixed(1),
+          if (qual != null) 'quality': '${qual.round()}',
+          if (qual != null) 'notes': notes.isNotEmpty ? ' · $notes' : '',
+        },
         severity: severity,
         numericValue: dur,
       );
@@ -577,7 +618,9 @@ class IntelligenceEngine {
         category: 'water',
         organId: 'kidneys',
         title: 'Water +${amt.round()} ml',
+        titleKey: 'intel.event_water_title',
         summary: e['notes']?.toString() ?? '',
+        params: {'amount': '${amt.round()}'},
         severity: 'normal',
         numericValue: amt,
       );
@@ -591,6 +634,7 @@ class IntelligenceEngine {
       final severity = mg >= 250 ? 'critical' : (mg >= 150 ? 'warn' : 'normal');
       final hh = ts.hour.toString().padLeft(2, '0');
       final mm = ts.minute.toString().padLeft(2, '0');
+      final caffeineName = e['name']?.toString() ?? '';
       push(
         prefix: 'caf',
         rawId: e['id'],
@@ -598,7 +642,14 @@ class IntelligenceEngine {
         category: 'caffeine',
         organId: 'brain',
         title: '${e['name'] ?? 'Caffeine'} · ${mg.round()} mg',
+        titleKey: caffeineName.isNotEmpty ? 'intel.event_caffeine_title_named' : 'intel.event_caffeine_title',
         summary: 'at $hh:$mm',
+        summaryKey: 'intel.event_caffeine_summary',
+        params: {
+          if (caffeineName.isNotEmpty) 'name': caffeineName,
+          'mg': '${mg.round()}',
+          'time': '$hh:$mm',
+        },
         severity: severity,
         numericValue: mg,
       );
@@ -607,9 +658,12 @@ class IntelligenceEngine {
     for (final e in sources['food'] ?? const []) {
       final ts = OmniData.entryTime(e);
       if (ts == null) continue;
+      final hasName = e['name'] != null || e['meal'] != null;
       final label = (e['name'] ?? e['meal'] ?? 'Meal').toString();
-      final carbs = e['carbs'] != null ? '${_num(e['carbs']).round()}g carbs' : '';
-      final cals = e['calories'] != null ? '${_num(e['calories']).round()} kcal' : '';
+      final carbsVal = e['carbs'] != null ? '${_num(e['carbs']).round()}' : '';
+      final calsVal = e['calories'] != null ? '${_num(e['calories']).round()}' : '';
+      final carbs = carbsVal.isEmpty ? '' : '$carbsVal g';
+      final cals = calsVal.isEmpty ? '' : '$calsVal kcal';
       final notes = e['notes']?.toString() ?? '';
       push(
         prefix: 'food',
@@ -618,7 +672,9 @@ class IntelligenceEngine {
         category: 'food',
         organId: 'stomach',
         title: label,
+        titleKey: hasName ? null : 'intel.event_meal_title',
         summary: [cals, carbs, notes].where((s) => s.isNotEmpty).join(' · '),
+        params: {'calories': calsVal, 'carbs': carbsVal, 'notes': notes},
         severity: 'normal',
       );
     }
@@ -634,14 +690,23 @@ class IntelligenceEngine {
         final ts = OmniData.entryTime({'date': d, 'time': e['time'] ?? '09:00'});
         if (ts == null) continue;
         final dosage = e['dosage']?.toString() ?? '';
+        final pillName = e['name']?.toString() ?? '';
+        final dosageSuffix = dosage.isNotEmpty ? ' ($dosage)' : '';
         push(
           prefix: 'pill',
           rawId: '${e['id'] ?? e['name']}-$d',
           time: ts,
           category: 'pills',
           organId: 'liver',
-          title: '${e['name'] ?? 'Supplement'}${dosage.isNotEmpty ? ' ($dosage)' : ''}',
+          title: '${e['name'] ?? 'Supplement'}$dosageSuffix',
+          titleKey: pillName.isNotEmpty ? 'intel.event_supplement_title_named' : 'intel.event_supplement_title',
           summary: e['time'] != null ? 'Logged ${e['time']}' : '',
+          summaryKey: e['time'] != null ? 'intel.event_supplement_summary' : null,
+          params: {
+            if (pillName.isNotEmpty) 'name': pillName,
+            'dosage': dosageSuffix,
+            if (e['time'] != null) 'time': '${e['time']}',
+          },
           severity: 'normal',
         );
       }
@@ -652,15 +717,32 @@ class IntelligenceEngine {
       if (ts == null) continue;
       final dur = OmniData.activityMin(e);
       final type = e['type']?.toString();
+      final hasType = type != null && type.isNotEmpty;
       final intensity = e['intensity']?.toString();
+      final hasMin = dur > 0;
+      final String actTitleKey;
+      if (hasType && hasMin) {
+        actTitleKey = 'intel.event_activity_title_named_min';
+      } else if (hasType) {
+        actTitleKey = 'intel.event_activity_title_named';
+      } else if (hasMin) {
+        actTitleKey = 'intel.event_activity_title_min';
+      } else {
+        actTitleKey = 'intel.event_activity_title';
+      }
       push(
         prefix: 'act',
         rawId: e['id'],
         time: ts,
         category: 'activity',
         organId: 'muscles',
-        title: type != null ? '$type${dur > 0 ? ' · ${dur.round()} min' : ''}' : 'Activity${dur > 0 ? ' · ${dur.round()} min' : ''}',
+        title: hasType ? '$type${hasMin ? ' · ${dur.round()} min' : ''}' : 'Activity${hasMin ? ' · ${dur.round()} min' : ''}',
+        titleKey: actTitleKey,
         summary: intensity ?? e['notes']?.toString() ?? '',
+        params: {
+          if (hasType) 'type': type,
+          if (hasMin) 'minutes': '${dur.round()}',
+        },
         severity: 'normal',
         numericValue: dur,
       );
@@ -678,6 +760,7 @@ class IntelligenceEngine {
         category: 'symptom',
         organId: 'skin',
         title: flare ? 'Skin flare' : 'Skin log',
+        titleKey: flare ? 'intel.event_skin_flare_title' : 'intel.event_skin_log_title',
         summary: (e['symptoms'] ?? e['notes'] ?? '').toString(),
         severity: flare ? 'warn' : 'normal',
       );
@@ -691,14 +774,24 @@ class IntelligenceEngine {
       final minV = e['normalRangeMin'] ?? e['normalMin'];
       final outHigh = maxV != null && val > _num(maxV);
       final outLow = minV != null && val < _num(minV);
+      final labName = e['testName']?.toString() ?? '';
+      final labValue = val.toStringAsFixed(val == val.roundToDouble() ? 0 : 1);
+      final labUnit = e['unit']?.toString() ?? '';
       push(
         prefix: 'lab',
         rawId: e['id'],
         time: ts,
         category: 'lab',
         organId: 'spleen',
-        title: 'Lab: ${e['testName'] ?? 'Result'} ${val.toStringAsFixed(val == val.roundToDouble() ? 0 : 1)} ${e['unit'] ?? ''}'.trim(),
+        title: 'Lab: ${e['testName'] ?? 'Result'} $labValue $labUnit'.trim(),
+        titleKey: labName.isNotEmpty ? 'intel.event_lab_title' : 'intel.event_lab_title_default',
         summary: outHigh || outLow ? 'Out of reference range' : (e['notes']?.toString() ?? ''),
+        summaryKey: outHigh || outLow ? 'intel.event_lab_out_of_range' : null,
+        params: {
+          if (labName.isNotEmpty) 'test': labName,
+          'value': labValue,
+          'unit': labUnit,
+        },
         severity: outHigh || outLow ? 'warn' : 'normal',
         numericValue: val,
       );

@@ -150,7 +150,7 @@ class _SmallIntestineTrackerScreenState extends State<SmallIntestineTrackerScree
           child: ElevatedButton.icon(
             onPressed: () => _openAddSheet(existing: todayLog),
             icon: const Icon(Icons.add, size: 18),
-            label: Text(todayLog != null ? 'Edit Log for $_selectedDate' : 'Add Small Intestine Log for $_selectedDate'),
+            label: Text(todayLog != null ? context.t('common.edit_log_for', {'date': _selectedDate}) : context.t('small_intestine.add_log_for', {'date': _selectedDate})),
           ),
         ),
         const SizedBox(height: 22),
@@ -163,14 +163,14 @@ class _SmallIntestineTrackerScreenState extends State<SmallIntestineTrackerScree
               children: [
                 Row(
                   children: [
-                    Text('Log for $_selectedDate', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('common.log_for', {'date': _selectedDate}), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
                     const Spacer(),
                     IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(todayLog.id)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('Malabsorption / Post-Meal Bloating: ${todayLog.malabsorptionScore}/5', style: TextStyle(fontSize: 13, color: c.textSecondary)),
-                Text('Abdominal Pain: ${todayLog.abdominalPain ? 'Yes' : 'No'} · Brain Fog: ${todayLog.brainFog ? 'Yes' : 'No'}', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                Text(context.t('small_intestine.malabsorption_summary', {'score': '${todayLog.malabsorptionScore}'}), style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                Text(context.t('small_intestine.today_pain_brainfog', {'pain': todayLog.abdominalPain ? context.t('common.yes') : context.t('common.no'), 'fog': todayLog.brainFog ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 12, color: c.textTertiary)),
                 if (todayLog.notes != null) ...[
                   const SizedBox(height: 6),
                   Text('"${todayLog.notes}"', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.textMuted)),
@@ -181,7 +181,7 @@ class _SmallIntestineTrackerScreenState extends State<SmallIntestineTrackerScree
           const SizedBox(height: 22),
         ],
 
-        Text('History (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        Text(context.t('common.history_count', {'count': '${_entries.length}'}), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 10),
         if (_entries.isEmpty)
           Padding(
@@ -201,8 +201,8 @@ class _SmallIntestineTrackerScreenState extends State<SmallIntestineTrackerScree
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${e.date} · Malabsorption Score: ${e.malabsorptionScore}/5', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              Text('Pain: ${e.abdominalPain ? 'Yes' : 'No'} · Brain Fog: ${e.brainFog ? 'Yes' : 'No'}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                              Text(context.t('small_intestine.history_malabsorption', {'date': '${e.date}', 'score': '${e.malabsorptionScore}'}), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
+                              Text(context.t('small_intestine.history_pain_brainfog', {'pain': e.abdominalPain ? context.t('common.yes') : context.t('common.no'), 'fog': e.brainFog ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                             ],
                           ),
                         ),
@@ -268,22 +268,22 @@ class _AddSmallIntestineSheetState extends State<_AddSmallIntestineSheet> {
             children: [
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 18),
-              Text('Small Intestine Log (${widget.selectedDate})', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              Text(context.t('small_intestine.log_title_date', {'date': widget.selectedDate}), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
 
-              Text('Malabsorption / Post-Meal Bloating: $_malabsorptionScore/5', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('small_intestine.malabsorption_summary', {'score': '$_malabsorptionScore'}), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               Slider(value: _malabsorptionScore.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _malabsorptionScore = v.round())),
               const SizedBox(height: 10),
 
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Abdominal discomfort / cramping'),
+                title: Text(context.t('small_intestine.abdominal_discomfort')),
                 value: _abdominalPain,
                 onChanged: (v) => setState(() => _abdominalPain = v ?? false),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Brain fog or fatigue post-eating (SIBO sign)'),
+                title: Text(context.t('small_intestine.brain_fog')),
                 value: _brainFog,
                 onChanged: (v) => setState(() => _brainFog = v ?? false),
               ),

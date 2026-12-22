@@ -154,7 +154,7 @@ class _GallbladderTrackerScreenState extends State<GallbladderTrackerScreen> {
           child: ElevatedButton.icon(
             onPressed: () => _openAddSheet(existing: todayLog),
             icon: const Icon(Icons.add, size: 18),
-            label: Text(todayLog != null ? 'Edit Log for $_selectedDate' : 'Add Gallbladder Log for $_selectedDate'),
+            label: Text(todayLog != null ? context.t('common.edit_log_for', {'date': _selectedDate}) : context.t('gallbladder.add_log_for', {'date': _selectedDate})),
           ),
         ),
         const SizedBox(height: 22),
@@ -167,14 +167,14 @@ class _GallbladderTrackerScreenState extends State<GallbladderTrackerScreen> {
               children: [
                 Row(
                   children: [
-                    Text('Log for $_selectedDate', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('common.log_for', {'date': _selectedDate}), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
                     const Spacer(),
                     IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(todayLog.id)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('RUQ Pain: ${todayLog.ruqPain}/5 · Tolerance: ${todayLog.fattyTolerance}', style: TextStyle(fontSize: 13, color: c.textSecondary)),
-                Text('Stool Color: ${todayLog.stoolColor} · Support: ${todayLog.tudcaOrOxBile ? 'TUDCA/Ox Bile Active' : 'None'}', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                Text(context.t('gallbladder.ruq_tolerance_summary', {'pain': '${todayLog.ruqPain}', 'tolerance': context.t('gallbladder.tolerance.${todayLog.fattyTolerance}')}), style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                Text(context.t('gallbladder.stool_support_summary', {'color': context.t('gallbladder.stool.${todayLog.stoolColor}'), 'support': todayLog.tudcaOrOxBile ? context.t('gallbladder.support_active') : context.t('common.none')}), style: TextStyle(fontSize: 12, color: c.textTertiary)),
                 if (todayLog.notes != null) ...[
                   const SizedBox(height: 6),
                   Text('"${todayLog.notes}"', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.textMuted)),
@@ -185,7 +185,7 @@ class _GallbladderTrackerScreenState extends State<GallbladderTrackerScreen> {
           const SizedBox(height: 22),
         ],
 
-        Text('History (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        Text(context.t('common.history_count', {'count': '${_entries.length}'}), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 10),
         if (_entries.isEmpty)
           Padding(
@@ -205,8 +205,8 @@ class _GallbladderTrackerScreenState extends State<GallbladderTrackerScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${e.date} · RUQ Pain: ${e.ruqPain}/5 (${e.fattyTolerance})', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              Text('Stool: ${e.stoolColor} · Support: ${e.tudcaOrOxBile ? 'Yes' : 'No'}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                              Text(context.t('gallbladder.history_ruq_pain', {'date': '${e.date}', 'pain': '${e.ruqPain}', 'tolerance': context.t('gallbladder.tolerance.${e.fattyTolerance}')}), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
+                              Text(context.t('gallbladder.history_stool_support', {'color': context.t('gallbladder.stool.${e.stoolColor}'), 'support': e.tudcaOrOxBile ? context.t('common.yes') : context.t('common.no')}), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                             ],
                           ),
                         ),
@@ -274,21 +274,21 @@ class _AddGallbladderSheetState extends State<_AddGallbladderSheet> {
             children: [
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 18),
-              Text('Gallbladder Log (${widget.selectedDate})', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              Text(context.t('gallbladder.log_title_date', {'date': widget.selectedDate}), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
 
-              Text('Right Upper Quadrant (RUQ) Pain: $_ruqPain/5', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('gallbladder.ruq_pain_slider', {'pain': '$_ruqPain'}), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               Slider(value: _ruqPain.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _ruqPain = v.round())),
               const SizedBox(height: 14),
 
-              Text('Fatty Meal Tolerance', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('gallbladder.fatty_meal_tolerance'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 children: [
                   for (final t in ['good', 'bloated', 'nausea'])
                     ChoiceChip(
-                      label: Text(t.toUpperCase()),
+                      label: Text(context.t('gallbladder.tolerance.$t').toUpperCase()),
                       selected: _fattyTolerance == t,
                       onSelected: (_) => setState(() => _fattyTolerance = t),
                       selectedColor: c.brand,
@@ -299,14 +299,14 @@ class _AddGallbladderSheetState extends State<_AddGallbladderSheet> {
               ),
               const SizedBox(height: 14),
 
-              Text('Stool Color', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              Text(context.t('gallbladder.stool_color'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 children: [
                   for (final sc in ['normal', 'pale', 'clay'])
                     ChoiceChip(
-                      label: Text(sc.toUpperCase()),
+                      label: Text(context.t('gallbladder.stool.$sc').toUpperCase()),
                       selected: _stoolColor == sc,
                       onSelected: (_) => setState(() => _stoolColor = sc),
                       selectedColor: c.brand,
@@ -318,7 +318,7 @@ class _AddGallbladderSheetState extends State<_AddGallbladderSheet> {
               const SizedBox(height: 10),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Took TUDCA / Ox Bile Support'),
+                title: Text(context.t('gallbladder.took_tudca')),
                 value: _tudcaOrOxBile,
                 onChanged: (v) => setState(() => _tudcaOrOxBile = v ?? false),
               ),

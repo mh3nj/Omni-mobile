@@ -71,9 +71,15 @@ class LocaleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  String translate(String key) {
+  String translate(String key, [Map<String, String>? args]) {
     final table = _tables[_locale.languageCode] ?? _tables['en']!;
-    return table[key] ?? _tables['en']![key] ?? key;
+    var value = table[key] ?? _tables['en']![key] ?? key;
+    if (args != null) {
+      args.forEach((name, replacement) {
+        value = value.replaceAll('{{$name}}', replacement);
+      });
+    }
+    return value;
   }
 }
 
@@ -82,7 +88,8 @@ extension LocalizationContext on BuildContext {
       InheritedLocaleController.of(this);
 
   /// Shorthand: `context.t('nav.home')`
-  String t(String key) => localeController.translate(key);
+  String t(String key, [Map<String, String>? args]) =>
+      localeController.translate(key, args);
 }
 
 /// Wires [LocaleController] into the widget tree without pulling in a

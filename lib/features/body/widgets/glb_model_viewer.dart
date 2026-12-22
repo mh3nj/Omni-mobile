@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 import '../../../theme/app_colors.dart';
+import '../../../core/i18n/app_localizations.dart';
 
 /// Resolves a GLB asset path for any given organ ID.
 /// Fallback ensures EVERY single organ always resolves a 3D model:
@@ -101,19 +102,19 @@ class _GlbModelViewerState extends State<GlbModelViewer> {
           runSpacing: 8,
           children: [
             _LayerToggle(
-              label: 'Skin',
+              label: context.t('body.layer_skin'),
               value: _showSkin,
               onChanged: (v) => setState(() => _showSkin = v),
               color: c.brand,
             ),
             _LayerToggle(
-              label: 'Muscles',
+              label: context.t('body.layer_muscles'),
               value: _showMuscles,
               onChanged: (v) => setState(() => _showMuscles = v),
               color: c.statusWarn,
             ),
             _LayerToggle(
-              label: 'Organs',
+              label: context.t('body.layer_organs'),
               value: _showOrgans,
               onChanged: (v) => setState(() => _showOrgans = v),
               color: c.statusGood,
