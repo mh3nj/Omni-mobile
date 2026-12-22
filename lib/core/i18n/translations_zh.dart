@@ -2542,4 +2542,6 @@ const Map<String, String> translationsZH = {
   'sync.merge_failed': '应用合并失败。',
   'sync.export_failed': '导出包失败。',
   'sync.session_pass_placeholder_hint': '在此输入密码',
-  'common.working': '处理中...',};
+  'common.working': '处理中...',
+  'sync.scan_peers': '扫描对等设备',
+};

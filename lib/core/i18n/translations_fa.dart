@@ -2541,4 +2541,5 @@ const Map<String, String> translationsFA = {
   'sync.session_pass_placeholder_hint': 'گذرواژه را اینجا تایپ کنید',
   'common.working': 'در حال کار...',
 
+  'sync.scan_peers': 'جستجوی دستگاه‌ها',
 };

@@ -2543,4 +2543,5 @@ const Map<String, String> translationsEN = {
   'cloud.auto_sync_on': 'Auto-sync enabled',
   'cloud.auto_sync_off': 'Auto-sync disabled',
   'cloud.last_auto_sync': 'Last auto-sync',
+  'sync.scan_peers': 'Scan for Peers',
 };

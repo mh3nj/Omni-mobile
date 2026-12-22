@@ -2543,4 +2543,5 @@ const Map<String, String> translationsKO = {
   'sync.session_pass_placeholder_hint': '여기에 암호를 입력하세요',
   'common.working': '처리 중...',
 
+  'sync.scan_peers': '피어 스캔',
 };

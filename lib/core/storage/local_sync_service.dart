@@ -58,8 +58,9 @@ class LocalSyncService {
   // Debounce + cooldown to prevent discovery feedback loops from freezing the UI
   Timer? _peersChangedDebounce;
   final Map<String, DateTime> _lastPeerUpdate = {};
-  static const Duration _peerCooldown = Duration(seconds: 30);
-  static const Duration _peersChangedDebounceMs = Duration(seconds: 10);
+  static const Duration _peerCooldown = Duration(seconds: 60);
+  static const Duration _peersChangedDebounceMs = Duration(seconds: 30);
+  static const Duration _discoveryInterval = Duration(seconds: 60);
 
   void _notifyPeersChanged() {
     _peersChangedDebounce?.cancel();
@@ -68,7 +69,15 @@ class LocalSyncService {
     });
   }
 
-  /// Start hosting sync on this device (HTTP server + UDP discovery listener).
+  /// Stop discovery once we have at least one peer (prevents continuous broadcast loop).
+  void _maybeStopDiscovery() {
+    if (_peers.isNotEmpty && _discovering) {
+      stopDiscovery();
+    }
+  }
+
+  /// Start hosting sync on this device (HTTP server + UDP listener for responding to discovers).
+  /// Does NOT start active discovery — call [startDiscovery] separately to scan for peers.
   Future<bool> startHosting() async {
     if (_isHosting) return true;
     try {
@@ -94,6 +103,8 @@ class LocalSyncService {
   }
 
   /// Start discovering peers on the LAN (UDP broadcast).
+  /// Interval is 60s to prevent continuous discovery loops between devices.
+  /// Stops automatically once at least one peer is found.
   Future<void> startDiscovery() async {
     if (_discovering) return;
     _discovering = true;
@@ -101,8 +112,8 @@ class LocalSyncService {
     await _startUdpDiscovery();
     // Send our own discovery broadcast so others see us
     _sendDiscoveryBroadcast();
-    // Re-broadcast every 5 seconds while discovering
-    _discoveryTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+    // Re-broadcast every 60 seconds while discovering (long interval to prevent freeze loops)
+    _discoveryTimer = Timer.periodic(_discoveryInterval, (_) {
       _sendDiscoveryBroadcast();
     });
   }
@@ -118,8 +129,9 @@ class LocalSyncService {
     _peersChangedDebounce = null;
   }
 
-  /// Connect to a host IP (client mode).
+  /// Connect to a host IP (client mode). Stops discovery to prevent loops.
   Future<void> setHost(String ip) async {
+    stopDiscovery();
     _hostIp = ip;
     _peers[ip] = DateTime.now();
     _notifyPeersChanged();
@@ -223,8 +235,9 @@ class LocalSyncService {
         if (addr.address == _myIp) return;
 
         if (msg == discoverMsg) {
-          // Someone is looking for a host — respond if we're hosting
-          if (_isHosting) {
+          // Someone is looking for a host — respond only if we're hosting
+          // AND not already connected as a client to another host
+          if (_isHosting && _hostIp == null) {
             final response = '$hereMsg:${_myIp}:$httpPort';
             _udpSocket!.send(
               utf8.encode(response),
@@ -238,13 +251,16 @@ class LocalSyncService {
           if (parts.length >= 2) {
             final ip = parts[0];
             if (ip != _myIp) {
-              // Cooldown: don't re-notify for same IP within 30s
+              // Cooldown: don't re-notify for same IP within 60s
               final now = DateTime.now();
               final last = _lastPeerUpdate[ip];
               if (last == null || now.difference(last) >= _peerCooldown) {
                 _lastPeerUpdate[ip] = now;
                 _peers[ip] = now;
                 _notifyPeersChanged();
+                // Stop discovery once we have at least one peer — prevents
+                // continuous broadcast loop between two discovering devices
+                _maybeStopDiscovery();
               }
             }
           }

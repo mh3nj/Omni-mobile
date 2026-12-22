@@ -2543,4 +2543,5 @@ const Map<String, String> translationsJA = {
   'sync.session_pass_placeholder_hint': 'パスフレーズをここに入力してください',
   'common.working': '処理中...',
 
+  'sync.scan_peers': 'ピアをスキャン',
 };

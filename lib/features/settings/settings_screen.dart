@@ -188,14 +188,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } else {
       final ok = await _syncService.startHosting();
       if (ok && mounted) {
-        await _syncService.startDiscovery();
+        // Do NOT auto-start discovery — that creates a feedback loop when
+        // two devices both host+discover simultaneously. Start hosting only;
+        // the user can tap "Scan" to manually discover peers.
         setState(() {
           _isHosting = true;
-          _discovering = true;
+          _discovering = false;
           _connectedHost = _syncService.hostIp;
         });
       }
     }
+  }
+
+  /// Manually scan for peers on the LAN. Only available when hosting.
+  Future<void> _scanPeers() async {
+    if (!_isHosting || _discovering) return;
+    await _syncService.startDiscovery();
+    if (mounted) setState(() => _discovering = true);
   }
 
   Future<void> _connectToPeer(String ip) async {
@@ -362,6 +371,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     context.t('sync.hosting_at').replaceAll('{{ip}}', _syncService.hostIp ?? '?'),
                     style: TextStyle(fontSize: 11.5, color: c.textMuted),
                   ),
+                  const SizedBox(height: 8),
+                  if (!_discovering && _peers.isEmpty)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _scanPeers,
+                        icon: const Icon(Icons.search, size: 16),
+                        label: Text(context.t('sync.scan_peers')),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                 ],
                 if (_discovering || _peers.isNotEmpty) ...[

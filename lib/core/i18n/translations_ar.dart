@@ -2541,4 +2541,5 @@ const Map<String, String> translationsAR = {
   'sync.session_pass_placeholder_hint': 'اكتب كلمة المرور هنا',
   'common.working': 'جار العمل...',
 
+  'sync.scan_peers': 'البحث عن أجهزة',
 };

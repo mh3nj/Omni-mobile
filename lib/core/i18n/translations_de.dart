@@ -2543,4 +2543,5 @@ const Map<String, String> translationsDE = {
   'sync.session_pass_placeholder_hint': 'Passphrase hier eingeben',
   'common.working': 'Arbeite...',
 
+  'sync.scan_peers': 'Geräte scannen',
 };
