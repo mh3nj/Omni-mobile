@@ -60,7 +60,6 @@ class LocalSyncService {
   final Map<String, DateTime> _lastPeerUpdate = {};
   static const Duration _peerCooldown = Duration(seconds: 60);
   static const Duration _peersChangedDebounceMs = Duration(seconds: 30);
-  static const Duration _discoveryInterval = Duration(seconds: 60);
 
   void _notifyPeersChanged() {
     _peersChangedDebounce?.cancel();
@@ -69,22 +68,14 @@ class LocalSyncService {
     });
   }
 
-  /// Stop discovery once we have at least one peer (prevents continuous broadcast loop).
-  void _maybeStopDiscovery() {
-    if (_peers.isNotEmpty && _discovering) {
-      stopDiscovery();
-    }
-  }
-
-  /// Start hosting sync on this device (HTTP server + UDP listener for responding to discovers).
-  /// Does NOT start active discovery — call [startDiscovery] separately to scan for peers.
+  /// Start hosting sync on this device (HTTP server only).
+  /// Does NOT bind a UDP socket — call [discoverPeers] to scan.
   Future<bool> startHosting() async {
     if (_isHosting) return true;
     try {
       _myIp = await _localIp();
       _server = await HttpServer.bind(InternetAddress.anyIPv4, httpPort);
       _server!.listen(_handleHttpRequest);
-      await _startUdpDiscovery();
       _isHosting = true;
       return true;
     } catch (e) {
@@ -98,40 +89,39 @@ class LocalSyncService {
     _isHosting = false;
     await _server?.close();
     _server = null;
+    await stopDiscovery();
+  }
+
+  /// One-shot LAN peer discovery: bind UDP, send a single broadcast,
+  /// listen for 5 seconds, then close the socket. No periodic timer —
+  /// eliminates any possibility of a discovery feedback loop.
+  Future<void> discoverPeers({Duration listenFor = const Duration(seconds: 5)}) async {
+    if (_discovering) return;
+    _discovering = true;
+    try {
+      _myIp = await _localIp();
+      await _startUdpDiscovery();
+      _sendDiscoveryBroadcast();
+      // Listen for responses for the configured duration, then stop.
+      await Future.delayed(listenFor);
+    } finally {
+      _discovering = false;
+      await stopDiscovery();
+    }
+  }
+
+  /// Stop discovery (closes UDP socket, cancels timers).
+  Future<void> stopDiscovery() async {
+    _discovering = false;
+    _peersChangedDebounce?.cancel();
+    _peersChangedDebounce = null;
     _udpSocket?.close();
     _udpSocket = null;
   }
 
-  /// Start discovering peers on the LAN (UDP broadcast).
-  /// Interval is 60s to prevent continuous discovery loops between devices.
-  /// Stops automatically once at least one peer is found.
-  Future<void> startDiscovery() async {
-    if (_discovering) return;
-    _discovering = true;
-    _myIp = await _localIp();
-    await _startUdpDiscovery();
-    // Send our own discovery broadcast so others see us
-    _sendDiscoveryBroadcast();
-    // Re-broadcast every 60 seconds while discovering (long interval to prevent freeze loops)
-    _discoveryTimer = Timer.periodic(_discoveryInterval, (_) {
-      _sendDiscoveryBroadcast();
-    });
-  }
-
-  Timer? _discoveryTimer;
-
-  /// Stop discovering.
-  void stopDiscovery() {
-    _discovering = false;
-    _discoveryTimer?.cancel();
-    _discoveryTimer = null;
-    _peersChangedDebounce?.cancel();
-    _peersChangedDebounce = null;
-  }
-
-  /// Connect to a host IP (client mode). Stops discovery to prevent loops.
+  /// Connect to a host IP (client mode).
   Future<void> setHost(String ip) async {
-    stopDiscovery();
+    await stopDiscovery();
     _hostIp = ip;
     _peers[ip] = DateTime.now();
     _notifyPeersChanged();
@@ -258,9 +248,6 @@ class LocalSyncService {
                 _lastPeerUpdate[ip] = now;
                 _peers[ip] = now;
                 _notifyPeersChanged();
-                // Stop discovery once we have at least one peer — prevents
-                // continuous broadcast loop between two discovering devices
-                _maybeStopDiscovery();
               }
             }
           }

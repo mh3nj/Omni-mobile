@@ -143,6 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _scanTimer?.cancel();
     _syncService.dispose();
     super.dispose();
   }
@@ -175,10 +176,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     };
   }
 
+  Timer? _scanTimer;
+
   Future<void> _toggleHosting() async {
     if (_isHosting) {
       await _syncService.stopHosting();
-      _syncService.stopDiscovery();
+      await _syncService.stopDiscovery();
+      _scanTimer?.cancel();
       setState(() {
         _isHosting = false;
         _discovering = false;
@@ -188,9 +192,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } else {
       final ok = await _syncService.startHosting();
       if (ok && mounted) {
-        // Do NOT auto-start discovery — that creates a feedback loop when
-        // two devices both host+discover simultaneously. Start hosting only;
-        // the user can tap "Scan" to manually discover peers.
         setState(() {
           _isHosting = true;
           _discovering = false;
@@ -201,10 +202,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// Manually scan for peers on the LAN. Only available when hosting.
+  /// Discovery is one-shot: sends a single broadcast, listens for 5s,
+  /// then closes the socket. No periodic timer — cannot freeze.
   Future<void> _scanPeers() async {
     if (!_isHosting || _discovering) return;
-    await _syncService.startDiscovery();
-    if (mounted) setState(() => _discovering = true);
+    _scanTimer?.cancel();
+    setState(() => _discovering = true);
+    _syncService.discoverPeers();
+    _peers = Map.from(_syncService.peers);
+    if (mounted) setState(() {});
+    // Auto-reset discovering flag after discovery duration + buffer
+    _scanTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() {
+        _discovering = false;
+        _peers = Map.from(_syncService.peers);
+      });
+    });
   }
 
   Future<void> _connectToPeer(String ip) async {
