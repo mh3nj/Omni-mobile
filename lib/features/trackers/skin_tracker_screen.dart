@@ -30,12 +30,16 @@ class _SkinTrackerScreenState extends State<SkinTrackerScreen> {
   }
 
   Future<void> _load() async {
-    await LocalStore.instance.init();
-    final w = readList(_kWounds);
-    final d = readList(_kDaily);
-    w.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
-    d.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
-    if (mounted) setState(() { _wounds = w; _daily = d; _loaded = true; });
+    try {
+      await LocalStore.instance.init();
+      final w = readList(_kWounds);
+      final d = readList(_kDaily);
+      w.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+      d.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+      if (mounted) setState(() { _wounds = w; _daily = d; _loaded = true; });
+    } catch (_) {
+      if (mounted) setState(() { _wounds = []; _daily = []; _loaded = true; });
+    }
   }
 
   Future<void> _persistWounds() => writeList(_kWounds, _wounds);
@@ -199,6 +203,7 @@ class _SkinTrackerScreenState extends State<SkinTrackerScreen> {
     final issues = _daily.where((d) => d['suspiciousMole'] == true || d['drySkin'] == true || d['itching'] == true).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         parityHeader(context, titleKey: 'skin.title', icon: Icons.spa_outlined),
         const SizedBox(height: 14),

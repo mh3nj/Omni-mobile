@@ -55,6 +55,19 @@ class LocalSyncService {
   Map<String, ConflictEntry> get pendingConflicts =>
       Map.unmodifiable(_pendingConflicts);
 
+  // Debounce + cooldown to prevent discovery feedback loops from freezing the UI
+  Timer? _peersChangedDebounce;
+  final Map<String, DateTime> _lastPeerUpdate = {};
+  static const Duration _peerCooldown = Duration(seconds: 30);
+  static const Duration _peersChangedDebounceMs = Duration(seconds: 10);
+
+  void _notifyPeersChanged() {
+    _peersChangedDebounce?.cancel();
+    _peersChangedDebounce = Timer(_peersChangedDebounceMs, () {
+      onPeersChanged?.call();
+    });
+  }
+
   /// Start hosting sync on this device (HTTP server + UDP discovery listener).
   Future<bool> startHosting() async {
     if (_isHosting) return true;
@@ -101,13 +114,15 @@ class LocalSyncService {
     _discovering = false;
     _discoveryTimer?.cancel();
     _discoveryTimer = null;
+    _peersChangedDebounce?.cancel();
+    _peersChangedDebounce = null;
   }
 
   /// Connect to a host IP (client mode).
   Future<void> setHost(String ip) async {
     _hostIp = ip;
     _peers[ip] = DateTime.now();
-    onPeersChanged?.call();
+    _notifyPeersChanged();
   }
 
   /// Sync all local data with the host. Returns merged bundle or throws with conflicts.
@@ -223,8 +238,14 @@ class LocalSyncService {
           if (parts.length >= 2) {
             final ip = parts[0];
             if (ip != _myIp) {
-              _peers[ip] = DateTime.now();
-              onPeersChanged?.call();
+              // Cooldown: don't re-notify for same IP within 30s
+              final now = DateTime.now();
+              final last = _lastPeerUpdate[ip];
+              if (last == null || now.difference(last) >= _peerCooldown) {
+                _lastPeerUpdate[ip] = now;
+                _peers[ip] = now;
+                _notifyPeersChanged();
+              }
             }
           }
         }
