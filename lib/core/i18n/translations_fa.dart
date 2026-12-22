@@ -2540,6 +2540,7 @@ const Map<String, String> translationsFA = {
   'sync.export_failed': 'خطا در صادرات بسته.',
   'sync.session_pass_placeholder_hint': 'گذرواژه را اینجا تایپ کنید',
   'common.working': 'در حال کار...',
-
   'sync.scan_peers': 'جستجوی دستگاه‌ها',
+  'sync.manual_ip': 'ورود دستی آدرس IP',
+  'sync.enter_ip': 'آدرس IP دستگاه را وارد کنید',
 };

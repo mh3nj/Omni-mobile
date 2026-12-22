@@ -2542,6 +2542,7 @@ const Map<String, String> translationsJA = {
   'sync.export_failed': 'バンドルのエクスポートに失敗しました。',
   'sync.session_pass_placeholder_hint': 'パスフレーズをここに入力してください',
   'common.working': '処理中...',
-
   'sync.scan_peers': 'ピアをスキャン',
+  'sync.manual_ip': '手動 IP エントリ',
+  'sync.enter_ip': 'デバイスのIPアドレスを入力',
 };

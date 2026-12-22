@@ -2544,4 +2544,6 @@ const Map<String, String> translationsZH = {
   'sync.session_pass_placeholder_hint': '在此输入密码',
   'common.working': '处理中...',
   'sync.scan_peers': '扫描对等设备',
+  'sync.manual_ip': '手动输入 IP',
+  'sync.enter_ip': '输入设备 IP 地址',
 };

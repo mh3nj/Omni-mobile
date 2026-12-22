@@ -2542,6 +2542,7 @@ const Map<String, String> translationsDE = {
   'sync.export_failed': 'Export fehlgeschlagen.',
   'sync.session_pass_placeholder_hint': 'Passphrase hier eingeben',
   'common.working': 'Arbeite...',
-
   'sync.scan_peers': 'Geräte scannen',
+  'sync.manual_ip': 'Manuelle IP-Eingabe',
+  'sync.enter_ip': 'IP-Adresse des Geräts eingeben',
 };

@@ -2542,6 +2542,7 @@ const Map<String, String> translationsTR = {
   'sync.export_failed': 'Paket dışa aktarılamadı.',
   'sync.session_pass_placeholder_hint': 'Şifreyi buraya yazın',
   'common.working': 'Çalışıyor...',
-
   'sync.scan_peers': 'Eşleri Tara',
+  'sync.manual_ip': 'Manuel IP Girişi',
+  'sync.enter_ip': 'Cihaz IP adresini girin',
 };

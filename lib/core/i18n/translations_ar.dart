@@ -2540,6 +2540,7 @@ const Map<String, String> translationsAR = {
   'sync.export_failed': 'فشل تصدير الحزمة.',
   'sync.session_pass_placeholder_hint': 'اكتب كلمة المرور هنا',
   'common.working': 'جار العمل...',
-
   'sync.scan_peers': 'البحث عن أجهزة',
+  'sync.manual_ip': 'إدخال عنوان IP يدويًا',
+  'sync.enter_ip': 'أدخل عنوان IP للجهاز',
 };

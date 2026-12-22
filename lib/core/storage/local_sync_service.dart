@@ -58,8 +58,8 @@ class LocalSyncService {
   // Debounce + cooldown to prevent discovery feedback loops from freezing the UI
   Timer? _peersChangedDebounce;
   final Map<String, DateTime> _lastPeerUpdate = {};
-  static const Duration _peerCooldown = Duration(seconds: 60);
-  static const Duration _peersChangedDebounceMs = Duration(seconds: 30);
+  static const Duration _peerCooldown = Duration(seconds: 30);
+  static const Duration _peersChangedDebounceMs = Duration(seconds: 2);
 
   void _notifyPeersChanged() {
     _peersChangedDebounce?.cancel();
@@ -93,9 +93,9 @@ class LocalSyncService {
   }
 
   /// One-shot LAN peer discovery: bind UDP, send a single broadcast,
-  /// listen for 5 seconds, then close the socket. No periodic timer —
+  /// listen for 10 seconds, then close the socket. No periodic timer —
   /// eliminates any possibility of a discovery feedback loop.
-  Future<void> discoverPeers({Duration listenFor = const Duration(seconds: 5)}) async {
+  Future<void> discoverPeers({Duration listenFor = const Duration(seconds: 10)}) async {
     if (_discovering) return;
     _discovering = true;
     try {

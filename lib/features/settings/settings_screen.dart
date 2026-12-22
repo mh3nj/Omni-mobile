@@ -143,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _scanTimer?.cancel();
+    _manualIpCtrl.dispose();
     _syncService.dispose();
     super.dispose();
   }
@@ -176,13 +176,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     };
   }
 
-  Timer? _scanTimer;
+  TextEditingController _manualIpCtrl = TextEditingController();
 
   Future<void> _toggleHosting() async {
     if (_isHosting) {
       await _syncService.stopHosting();
       await _syncService.stopDiscovery();
-      _scanTimer?.cancel();
       setState(() {
         _isHosting = false;
         _discovering = false;
@@ -202,21 +201,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// Manually scan for peers on the LAN. Only available when hosting.
-  /// Discovery is one-shot: sends a single broadcast, listens for 5s,
+  /// Discovery is one-shot: sends a single broadcast, listens for 10s,
   /// then closes the socket. No periodic timer — cannot freeze.
   Future<void> _scanPeers() async {
     if (!_isHosting || _discovering) return;
-    _scanTimer?.cancel();
     setState(() => _discovering = true);
-    _syncService.discoverPeers();
-    _peers = Map.from(_syncService.peers);
-    if (mounted) setState(() {});
-    // Auto-reset discovering flag after discovery duration + buffer
-    _scanTimer = Timer(const Duration(seconds: 6), () {
-      if (mounted) setState(() {
-        _discovering = false;
-        _peers = Map.from(_syncService.peers);
-      });
+    await _syncService.discoverPeers();
+    if (mounted) setState(() {
+      _discovering = false;
+      _peers = Map.from(_syncService.peers);
     });
   }
 
@@ -394,6 +387,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         label: Text(context.t('sync.scan_peers')),
                       ),
                     ),
+                  const SizedBox(height: 8),
+                ],
+                if (_isHosting && _peers.isEmpty && !_discovering) ...[
+                  Text(context.t('sync.manual_ip'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _manualIpCtrl,
+                          decoration: InputDecoration(
+                            labelText: context.t('sync.enter_ip'),
+                            hintText: '192.168.1.x',
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: _manualIpCtrl.text.trim().isEmpty ? null : () => _connectToPeer(_manualIpCtrl.text.trim()),
+                        child: Text(context.t('sync.connect')),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                 ],
                 if (_discovering || _peers.isNotEmpty) ...[
