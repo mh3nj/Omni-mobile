@@ -57,14 +57,14 @@ class _WoundEntry {
       };
 
   factory _WoundEntry.fromJson(Map<String, dynamic> j) => _WoundEntry(
-        id: j['id'] as String,
-        date: j['date'] as String,
-        location: j['location'] as String,
+        id: (j['id'] ?? DateTime.now().microsecondsSinceEpoch.toString()).toString(),
+        date: (j['date'] ?? DateTime.now().toIso8601String().split('T')[0]).toString(),
+        location: (j['location'] ?? 'Torso').toString(),
         type: (j['type'] as String?) ?? 'cut',
         sizeCm: (j['sizeCm'] ?? j['size'] ?? 0.0) is num ? (j['sizeCm'] ?? j['size'] ?? 0.0).toDouble() : 0.0,
-        painLevel: (j['painLevel'] as num?)?.toInt() ?? 3,
+        painLevel: ((j['painLevel'] as num?)?.toInt() ?? 3).clamp(1, 5),
         treated: (j['treated'] as bool?) ?? false,
-        healingProgress: (j['healingProgress'] as num?)?.toDouble() ?? 0.0,
+        healingProgress: ((j['healingProgress'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0),
         notes: (j['notes'] as String?) ?? '',
       );
 }
@@ -105,8 +105,8 @@ class _DailyCheck {
       };
 
   factory _DailyCheck.fromJson(Map<String, dynamic> j) => _DailyCheck(
-        id: j['id'] as String,
-        date: j['date'] as String,
+        id: (j['id'] ?? DateTime.now().microsecondsSinceEpoch.toString()).toString(),
+        date: (j['date'] ?? DateTime.now().toIso8601String().split('T')[0]).toString(),
         feetChecked: (j['feetChecked'] as bool?) ?? false,
         moisturizerApplied: (j['moisturizerApplied'] as bool?) ?? false,
         sunscreenApplied: (j['sunscreenApplied'] as bool?) ?? false,
@@ -143,15 +143,27 @@ class _SkinTrackerScreenState extends State<SkinTrackerScreen> {
   }
 
   Future<void> _load() async {
-    await LocalStore.instance.init();
-    final rawWounds = LocalStore.instance.getList(_kWoundsKey);
-    final rawDaily = LocalStore.instance.getList(_kDailyKey);
+    try {
+      await LocalStore.instance.init();
+      final rawWounds = LocalStore.instance.getList(_kWoundsKey);
+      final rawDaily = LocalStore.instance.getList(_kDailyKey);
 
-    setState(() {
-      _wounds = rawWounds.map(_WoundEntry.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
-      _dailyChecks = rawDaily.map(_DailyCheck.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
-      _loaded = true;
-    });
+      if (mounted) {
+        setState(() {
+          _wounds = rawWounds.map(_WoundEntry.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
+          _dailyChecks = rawDaily.map(_DailyCheck.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
+          _loaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _wounds = [];
+          _dailyChecks = [];
+          _loaded = true;
+        });
+      }
+    }
   }
 
   Future<void> _persistWounds() => LocalStore.instance.setList(_kWoundsKey, _wounds.map((w) => w.toJson()).toList());

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/storage/local_sync_service.dart';
+import '../../core/storage/omni_sync_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/omni_card.dart';
@@ -17,11 +20,19 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _nameController = TextEditingController();
+  final _syncService = LocalSyncService();
+  bool _isHosting = false;
+  bool _discovering = false;
+  bool _syncing = false;
+  Map<String, DateTime> _peers = {};
+  String? _connectedHost;
+  List<String> _conflictKeys = [];
 
   @override
   void initState() {
     super.initState();
     _loadName();
+    _initSync();
   }
 
   Future<void> _loadName() async {
@@ -75,7 +86,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _syncService.dispose();
     super.dispose();
+  }
+
+  Future<void> _initSync() async {
+    _syncService.onPeersChanged = () {
+      if (mounted) {
+        setState(() {
+          _peers = Map.from(_syncService.peers);
+        });
+      }
+    };
+    _syncService.onConflictDetected = () {
+      if (mounted) {
+        setState(() {
+          _conflictKeys = _syncService.conflictKeys;
+        });
+      }
+    };
+    _syncService.onSyncComplete = () {
+      if (mounted) {
+        setState(() {
+          _syncing = false;
+          _conflictKeys = _syncService.conflictKeys;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t('sync.sync_complete'))),
+        );
+      }
+    };
+  }
+
+  Future<void> _toggleHosting() async {
+    if (_isHosting) {
+      await _syncService.stopHosting();
+      _syncService.stopDiscovery();
+      setState(() {
+        _isHosting = false;
+        _discovering = false;
+        _peers = {};
+        _connectedHost = null;
+      });
+    } else {
+      final ok = await _syncService.startHosting();
+      if (ok && mounted) {
+        await _syncService.startDiscovery();
+        setState(() {
+          _isHosting = true;
+          _discovering = true;
+          _connectedHost = _syncService.hostIp;
+        });
+      }
+    }
+  }
+
+  Future<void> _connectToPeer(String ip) async {
+    await _syncService.setHost(ip);
+    setState(() {
+      _connectedHost = ip;
+      _discovering = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${context.t('sync.connecting_to')} $ip')),
+    );
+  }
+
+  Future<void> _syncNow() async {
+    setState(() => _syncing = true);
+    try {
+      await _syncService.syncWithHost();
+    } catch (e) {
+      // Conflicts are handled via onConflictDetected callback
+      if (mounted) {
+        setState(() {
+          _conflictKeys = _syncService.conflictKeys;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _resolveConflict(String key, Resolution choice) async {
+    await _syncService.resolveConflict(key, choice);
+    if (mounted) {
+      setState(() {
+        _conflictKeys = _syncService.conflictKeys;
+      });
+    }
   }
 
   @override
@@ -177,12 +276,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 26),
+          Text(context.t('sync.title'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textSecondary)),
+          const SizedBox(height: 10),
           OmniCard(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(context.t('app.name'), style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
-                const Spacer(),
-                Text('Version 3.1.0', style: TextStyle(color: c.textTertiary, fontSize: 12.5)),
+                Row(
+                  children: [
+                    Icon(Icons.wifi_tethering, size: 18, color: c.brand),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.t('sync.local_sync'),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
+                      ),
+                    ),
+                    Switch(
+                      value: _isHosting,
+                      onChanged: (_) => _toggleHosting(),
+                      activeColor: c.brand,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_isHosting) ...[
+                  Text(
+                    context.t('sync.hosting_at').replaceAll('{{ip}}', _syncService.hostIp ?? '?'),
+                    style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (_discovering || _peers.isNotEmpty) ...[
+                  Text(context.t('sync.nearby_devices'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                  const SizedBox(height: 8),
+                  if (_peers.isEmpty)
+                    Text(context.t('sync.scanning'), style: TextStyle(fontSize: 11.5, color: c.textMuted))
+                  else
+                    ..._peers.entries.map((e) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(e.key, style: TextStyle(fontSize: 13, color: c.textPrimary)),
+                          subtitle: Text('Last seen ${_formatAgo(e.value)}', style: TextStyle(fontSize: 10.5, color: c.textMuted)),
+                          trailing: ElevatedButton(
+                            onPressed: _connectedHost == e.key ? null : () => _connectToPeer(e.key),
+                            child: Text(_connectedHost == e.key ? context.t('sync.connected') : context.t('sync.connect')),
+                          ),
+                        )),
+                  const SizedBox(height: 12),
+                ],
+                if (_connectedHost != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _syncing ? null : _syncNow,
+                      icon: _syncing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync, size: 18),
+                      label: Text(_syncing ? context.t('sync.syncing') : context.t('sync.sync_now')),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_conflictKeys.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.warning_amber, color: Colors.orange, size: 16),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                context.t('sync.conflicts_found').replaceAll('{{count}}', _conflictKeys.length.toString()),
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.orange.shade700),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ..._conflictKeys.take(5).map((k) => _ConflictRow(
+                              conflictKey: k,
+                              entry: _syncService.pendingConflicts[k]!,
+                              onResolve: (choice) => _resolveConflict(k, choice),
+                            )),
+                        if (_conflictKeys.length > 5)
+                          Text(
+                            context.t('sync.more_conflicts').replaceAll('{{count}}', (_conflictKeys.length - 5).toString()),
+                            style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
               ],
             ),
           ),
@@ -225,6 +416,118 @@ class _RadioRow extends StatelessWidget {
             Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: c.textPrimary, fontWeight: FontWeight.w500))),
             if (selected) Icon(Icons.check_circle, size: 19, color: c.brand) else Icon(Icons.circle_outlined, size: 19, color: c.borderMedium),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatAgo(DateTime dt) {
+  final diff = DateTime.now().difference(dt);
+  if (diff.inSeconds < 10) return 'just now';
+  if (diff.inMinutes < 1) return '${diff.inSeconds}s ago';
+  if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+  if (diff.inDays < 1) return '${diff.inHours}h ago';
+  return '${diff.inDays}d ago';
+}
+
+class _ConflictRow extends StatelessWidget {
+  final String conflictKey;
+  final ConflictEntry entry;
+  final void Function(Resolution) onResolve;
+  _ConflictRow({required this.conflictKey, required this.entry, required this.onResolve});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(conflictKey, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.t('sync.your_version'), style: TextStyle(fontSize: 9.5, color: c.textMuted)),
+                    const SizedBox(height: 2),
+                    Text(entry.localPreview, style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.t('sync.their_version'), style: TextStyle(fontSize: 9.5, color: c.textMuted)),
+                    const SizedBox(height: 2),
+                    Text(entry.remotePreview, style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
+                  ],
+                ),
+              ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _ConflictButton(
+                  label: context.t('sync.keep_yours'),
+                  color: Colors.blue,
+                  onTap: () => onResolve(Resolution.local),
+                ),
+                const SizedBox(width: 6),
+                _ConflictButton(
+                  label: context.t('sync.keep_theirs'),
+                  color: Colors.green,
+                  onTap: () => onResolve(Resolution.remote),
+                ),
+                const SizedBox(width: 6),
+                _ConflictButton(
+                  label: context.t('sync.merge_both'),
+                  color: Colors.orange,
+                  onTap: () => onResolve(Resolution.merge),
+                ),
+              ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConflictButton extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _ConflictButton({required this.label, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color),
+          ),
         ),
       ),
     );
