@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/i18n/app_localizations.dart';
+import '../../core/services/data_portability.dart';
 import '../../core/services/synergy_engine.dart';
 import '../../core/storage/omni_data.dart';
 import '../../theme/app_colors.dart';
@@ -63,6 +64,20 @@ class _SynergyDashboardScreenState extends State<SynergyDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: OutlinedButton.icon(
+            onPressed: () => _printDossier(snap),
+            icon: const Icon(Icons.print_outlined, size: 15),
+            label: Text(context.t('synergy.print_dossier'), style: const TextStyle(fontSize: 11.5)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         _buildBanner(context, snap),
         const SizedBox(height: 14),
         _buildTabs(context),
@@ -77,6 +92,33 @@ class _SynergyDashboardScreenState extends State<SynergyDashboardScreen> {
           const LabDriftBriefPanel(),
       ],
     );
+  }
+
+  String _trOr(BuildContext context, String key, String fallback) {
+    final v = context.t(key);
+    return v == key ? fallback : v;
+  }
+
+  Future<void> _printDossier(SynergySnapshot snap) async {
+    final rows = <Map<String, String>>[];
+    rows.add({'label': context.t('export_doc.summary'), 'value': snap.overallScore == null ? '—' : '${snap.overallScore}/100'});
+    rows.add({'label': context.t('synergy.oracle'), 'value': '${snap.dataCoverageCount}/${snap.dataCoverageTotal}'});
+    rows.add({'label': context.t('caffeine.today_caffeine'), 'value': '${snap.currentCaffeineMg} mg'});
+    rows.add({'label': context.t('caffeine.title'), 'value': '${context.t('caffeine.recommended_limit')}: ${snap.bedtimeCaffeineMg} mg @ ${snap.bedtimeHour}:00'});
+    for (final i in snap.insights) {
+      final title = _trOr(context, i.titleKey, i.title);
+      final body = _trOr(context, i.descKey, i.description);
+      rows.add({'label': title, 'value': body});
+    }
+    for (final w in snap.activeInteractions) {
+      final text = _trOr(context, w.ruleKey, w.fallbackText);
+      rows.add({'label': context.t('synergy.title'), 'value': '$text (${w.matchedItems.join(', ')})'});
+    }
+    for (final c in snap.correlations) {
+      final sum = _trOr(context, c.summaryKey, c.fallbackSummary);
+      rows.add({'label': '${c.metricA} ↔ ${c.metricB}', 'value': sum});
+    }
+    await printDossierPdf(context, title: context.t('export_doc.title'), rows: rows);
   }
 
   Widget _buildBanner(BuildContext context, SynergySnapshot snap) {

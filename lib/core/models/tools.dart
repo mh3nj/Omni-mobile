@@ -38,6 +38,7 @@ const List<AppTool> kExtraTools = [
   AppTool(id: 'alerts', labelKey: 'smart_tools.smart_alerts', icon: Icons.notifications_active_outlined, group: ToolGroup.extra),
   AppTool(id: 'notifications', labelKey: 'smart_tools.notifications', icon: Icons.notifications_outlined, group: ToolGroup.extra),
   AppTool(id: 'reminders', labelKey: 'reminders.title', icon: Icons.alarm_outlined, group: ToolGroup.extra),
+  AppTool(id: 'syncvault', labelKey: 'sync.title', icon: Icons.security_outlined, group: ToolGroup.data),
 ];
 
 /// Genuinely clinical / administrative tools — kept separate from

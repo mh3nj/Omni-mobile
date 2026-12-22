@@ -1,50 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_hand_therapy';
-
-const _kExercises = [
-  'finger_stretches',
-  'fist_clenches',
-  'prayer_stretch',
-  'thumb_touches',
-  'wrist_circles',
-  'wrist_flex_extend',
-];
-
-class _HandSession {
-  final String id;
-  final String exercise;
-  final int reps;
-  final int? painBefore;
-  final int? painAfter;
-  final DateTime time;
-
-  _HandSession({required this.id, required this.exercise, required this.reps, this.painBefore, this.painAfter, required this.time});
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'exercise': exercise,
-        'reps': reps,
-        'painBefore': painBefore,
-        'painAfter': painAfter,
-        'time': time.toIso8601String(),
-      };
-
-  factory _HandSession.fromJson(Map<String, dynamic> j) => _HandSession(
-        id: j['id'] as String,
-        exercise: j['exercise'] as String,
-        reps: (j['reps'] as num).toInt(),
-        painBefore: j['painBefore'] == null ? null : (j['painBefore'] as num).toInt(),
-        painAfter: j['painAfter'] == null ? null : (j['painAfter'] as num).toInt(),
-        time: DateTime.parse(j['time'] as String),
-      );
-}
+const _kStore = 'omni_hand_gesture';
 
 class HandTherapyScreen extends StatefulWidget {
   const HandTherapyScreen({super.key});
@@ -54,8 +17,10 @@ class HandTherapyScreen extends StatefulWidget {
 }
 
 class _HandTherapyScreenState extends State<HandTherapyScreen> {
-  List<_HandSession> _sessions = [];
+  List<Map<String, dynamic>> _entries = [];
   bool _loaded = false;
+
+  static const _exercises = ['wrist_circles', 'finger_stretches', 'fist_clenches', 'thumb_touches', 'prayer_stretch', 'wrist_flex_extend'];
 
   @override
   void initState() {
@@ -65,256 +30,129 @@ class _HandTherapyScreenState extends State<HandTherapyScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _sessions = raw.map(_HandSession.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
-      _loaded = true;
-    });
+    final raw = readList(_kStore);
+    raw.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    if (mounted) setState(() { _entries = raw; _loaded = true; });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _sessions.map((s) => s.toJson()).toList());
+  Future<void> _persist() => writeList(_kStore, _entries);
 
-  Future<void> _add(String exercise, int reps, int? painBefore, int? painAfter) async {
-    setState(() {
-      _sessions.insert(0, _HandSession(id: DateTime.now().microsecondsSinceEpoch.toString(), exercise: exercise, reps: reps, painBefore: painBefore, painAfter: painAfter, time: DateTime.now()));
-    });
-    await _persist();
-  }
+  List<FieldDef> _fields() => [
+        const FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        FieldDef('exercise', FieldKind.choice, labelKey: 'hand.select_exercise', options: [for (final e in _exercises) FieldOption(e, 'hand.$e')]),
+        const FieldDef('reps', FieldKind.integer, labelKey: 'hand.reps', hintKey: 'hand.reps_placeholder'),
+        const FieldDef('painBefore', FieldKind.slider, labelKey: 'hand.pain_before', min: 0, max: 10, divisions: 10),
+        const FieldDef('painAfter', FieldKind.slider, labelKey: 'hand.pain_after', min: 0, max: 10, divisions: 10),
+        const FieldDef('notes', FieldKind.text, labelKey: 'common.notes'),
+      ];
 
-  Future<void> _delete(String id) async {
-    setState(() => _sessions.removeWhere((s) => s.id == id));
-    await _persist();
-  }
-
-  void _openAddSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddHandSessionSheet(onSubmit: _add),
+  Future<void> _openForm({Map<String, dynamic>? edit}) async {
+    final res = await showParityForm(
+      context,
+      titleKey: edit != null ? 'common.edit' : 'hand.log_exercise',
+      fields: _fields(),
+      initial: {'date': todayYmd(), 'exercise': 'wrist_circles', 'reps': null, 'painBefore': 5, 'painAfter': 5, if (edit != null) ...edit},
+      saveKey: 'common.save',
     );
+    if (res == null) return;
+    final entry = <String, dynamic>{
+      'id': edit?['id'] ?? newId(),
+      'date': res['date'] ?? todayYmd(),
+      'exercise': res['exercise'] ?? 'wrist_circles',
+      'reps': res['reps'] ?? 0,
+      'painBefore': res['painBefore'] ?? 5,
+      'painAfter': res['painAfter'] ?? 5,
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+    };
+    setState(() {
+      _entries.removeWhere((e) => e['id'] == entry['id'] || e['date'] == entry['date']);
+      _entries.insert(0, entry);
+      _entries.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    });
+    await _persist();
+  }
+
+  Future<void> _delete(Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'common.delete')) return;
+    setState(() => _entries.removeWhere((x) => x['id'] == e['id']));
+    await _persist();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return Scaffold(
-        backgroundColor: c.bgPrimary,
-        appBar: AppBar(title: Text(context.t('hand.title'))),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    final withPain = _sessions.where((s) => s.painBefore != null && s.painAfter != null).toList();
-    final avgReduction = withPain.isEmpty ? null : withPain.map((s) => s.painBefore! - s.painAfter!).reduce((a, b) => a + b) / withPain.length;
-
-    return Scaffold(
-      backgroundColor: c.bgPrimary,
-      appBar: AppBar(title: Text(context.t('hand.title'))),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final avgReduction = _entries.isEmpty ? 0.0 : _entries.fold<double>(0, (a, e) => a + ((((e['painBefore'] as num?)?.toDouble() ?? 0) - ((e['painAfter'] as num?)?.toDouble() ?? 0)))) / _entries.length;
+    final last = _entries.isEmpty ? null : _entries.first;
+    final today = _entries.where((e) => e['date'] == todayYmd()).cast<Map<String, dynamic>?>().firstWhere((e) => true, orElse: () => null);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.back_hand_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('hand.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('hand.total_sessions'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text('${_sessions.length}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('hand.avg_pain_reduction'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text(avgReduction == null ? context.t('common.no_data') : '-${avgReduction.toStringAsFixed(1)}',
-                        style: TextStyle(fontSize: avgReduction == null ? 13 : 22, fontWeight: FontWeight.w800, color: avgReduction == null ? c.textMuted : c.statusGood)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('hand.log_exercise'))),
-        ),
-        const SizedBox(height: 22),
-        Text(context.t('hand.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        if (_sessions.isEmpty)
+        parityHeader(context, titleKey: 'hand.title', icon: Icons.pan_tool_alt_outlined),
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('hand.total_sessions'), value: '${_entries.length}'),
+          parityStat(context, label: context.t('hand.avg_pain_reduction'), value: '${avgReduction.toStringAsFixed(1)} ${context.t('hand.points')}'),
+          parityStat(context, label: context.t('hand.points'), value: avgReduction.toStringAsFixed(1)),
+          parityStat(context, label: context.t('hand.last_session'), value: last == null ? '—' : fmtDateShort(context, (last['date'] ?? '').toString())),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: () => _openForm(), icon: const Icon(Icons.add, size: 18), label: Text(context.t('hand.log_exercise')))),
+        if (today != null)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('hand.no_exercises'), style: TextStyle(color: c.textMuted))),
-          )
-        else
-          Column(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('${context.t('common.today')}: ${context.t('hand.${today['exercise'] ?? 'wrist_circles'}')} · ${context.t('hand.reps')}: ${today['reps'] ?? 0} · ${context.t('hand.pain_before')}: ${today['painBefore']}/10 · ${context.t('hand.pain_after')}: ${today['painAfter']}/10', style: TextStyle(fontSize: 12.5, color: c.textSecondary)),
+          ),
+        const SizedBox(height: 14),
+        Text(context.t('hand.exercise_guide'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 8),
+        OmniCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
             children: [
-              for (final s in _sessions)
+              for (final e in _exercises)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('${context.t('hand.${s.exercise}')} · ${s.reps} ${context.t('hand.reps')}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              if (s.painBefore != null && s.painAfter != null)
-                                Text('${context.t('hand.pain')}: ${s.painBefore} → ${s.painAfter}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                              Text(DateFormat('MMM d, HH:mm').format(s.time), style: TextStyle(fontSize: 11, color: c.textMuted)),
-                            ],
-                          ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.self_improvement, size: 16, color: c.brand),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(context.t('hand.$e'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: c.textPrimary)),
+                            Text(context.t('hand.${e}_desc'), style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                          ],
                         ),
-                        IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(s.id)),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
             ],
           ),
-      ],
-    ),
-      ),
-    );
-  }
-}
-
-class _AddHandSessionSheet extends StatefulWidget {
-  final Future<void> Function(String exercise, int reps, int? painBefore, int? painAfter) onSubmit;
-  const _AddHandSessionSheet({required this.onSubmit});
-
-  @override
-  State<_AddHandSessionSheet> createState() => _AddHandSessionSheetState();
-}
-
-class _AddHandSessionSheetState extends State<_AddHandSessionSheet> {
-  String _exercise = _kExercises.first;
-  final _repsController = TextEditingController(text: '10');
-  int _painBefore = 3;
-  int _painAfter = 2;
-
-  @override
-  void dispose() {
-    _repsController.dispose();
-    super.dispose();
-  }
-
-  Widget _painSelector(String label, int value, ValueChanged<int> onChanged, OmniColors c) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
+        ),
+        const SizedBox(height: 14),
+        Text('${context.t('hand.history')} (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 8),
-        Row(
-          children: List.generate(5, (i) {
-            final level = i + 1;
-            final selected = value == level;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                onTap: () => onChanged(level),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: selected ? c.brand : c.bgTertiary, borderRadius: BorderRadius.circular(9)),
-                  child: Text('$level', style: TextStyle(color: selected ? c.brandInk : c.textSecondary, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                ),
-              ),
-            );
-          }),
-        ),
+        if (_entries.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('hand.no_exercises'), style: TextStyle(color: c.textMuted))))
+        else
+          for (final e in _entries)
+            Builder(builder: (ctx) {
+              final before = (e['painBefore'] as num?)?.round() ?? 0;
+              final after = (e['painAfter'] as num?)?.round() ?? 0;
+              return parityLogRow(
+                ctx,
+                title: '${fmtDateShort(ctx, (e['date'] ?? '').toString())} · ${ctx.t('hand.${e['exercise'] ?? 'wrist_circles'}')} · ${e['reps'] ?? 0} ${ctx.t('hand.reps')}',
+                subtitle: '${ctx.t('hand.pain')}: $before → $after · ${ctx.t('hand.change')}: ${after - before > 0 ? '+' : ''}${after - before}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+                onEdit: () => _openForm(edit: e),
+                onDelete: () => _delete(e),
+              );
+            }),
+        parityTip(context, 'hand'),
       ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
-              const SizedBox(height: 18),
-              Text(context.t('hand.log_exercise'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
-              const SizedBox(height: 16),
-              Text(context.t('hand.select_exercise'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final ex in _kExercises)
-                    ChoiceChip(
-                      label: Text(context.t('hand.$ex')),
-                      selected: _exercise == ex,
-                      onSelected: (_) => setState(() => _exercise = ex),
-                      selectedColor: c.brand,
-                      labelStyle: TextStyle(color: _exercise == ex ? c.brandInk : c.textSecondary, fontWeight: FontWeight.w600, fontSize: 12.5),
-                      backgroundColor: c.bgTertiary,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _repsController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: context.t('hand.reps_placeholder')),
-              ),
-              const SizedBox(height: 14),
-              _painSelector(context.t('hand.pain_before'), _painBefore, (v) => setState(() => _painBefore = v), c),
-              const SizedBox(height: 14),
-              _painSelector(context.t('hand.pain_after'), _painAfter, (v) => setState(() => _painAfter = v), c),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final reps = int.tryParse(_repsController.text.trim()) ?? 0;
-                    await widget.onSubmit(_exercise, reps, _painBefore, _painAfter);
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  child: Text(context.t('common.save')),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

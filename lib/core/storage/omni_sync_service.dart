@@ -15,6 +15,14 @@ class OmniSyncService {
 
   static const Set<String> allowedSyncKeys = {
     'omni_glucose',
+    'omni_glucose_unit',
+    'omni_custom_foods',
+    'omni_custom_habits',
+    'omni_cycles',
+    'omni_sexual',
+    'omni_fungal',
+    'omni_voice_recordings',
+    'omni_google_client_id',
     'omni_bp',
     'omni_water',
     'omni_food',

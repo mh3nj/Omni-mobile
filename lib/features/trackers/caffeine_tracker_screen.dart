@@ -1,44 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_caffeine';
-const _kDailyLimitMg = 400;
-
-class _CaffeineSource {
-  final String labelKey;
-  final int mg;
-  const _CaffeineSource(this.labelKey, this.mg);
-}
-
-const _kSources = [
-  _CaffeineSource('caffeine.coffee', 95),
-  _CaffeineSource('caffeine.espresso', 63),
-  _CaffeineSource('caffeine.black_tea', 47),
-  _CaffeineSource('caffeine.energy_drink', 80),
-  _CaffeineSource('caffeine.green_tea', 28),
-  _CaffeineSource('caffeine.soda', 34),
-];
-
-class _CaffeineEntry {
-  final String id;
-  final String sourceKey;
-  final int mg;
-  final DateTime time;
-  _CaffeineEntry({required this.id, required this.sourceKey, required this.mg, required this.time});
-
-  Map<String, dynamic> toJson() => {'id': id, 'sourceKey': sourceKey, 'mg': mg, 'time': time.toIso8601String()};
-  factory _CaffeineEntry.fromJson(Map<String, dynamic> j) => _CaffeineEntry(
-        id: j['id'] as String,
-        sourceKey: j['sourceKey'] as String,
-        mg: (j['mg'] as num).toInt(),
-        time: DateTime.parse(j['time'] as String),
-      );
-}
+const _kStore = 'omni_caffeine';
 
 class CaffeineTrackerScreen extends StatefulWidget {
   const CaffeineTrackerScreen({super.key});
@@ -48,8 +17,10 @@ class CaffeineTrackerScreen extends StatefulWidget {
 }
 
 class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
-  List<_CaffeineEntry> _entries = [];
+  List<Map<String, dynamic>> _entries = [];
   bool _loaded = false;
+
+  static const _sources = ['coffee', 'espresso', 'black_tea', 'green_tea', 'soda', 'energy_drink', 'dark_chocolate', 'matcha'];
 
   @override
   void initState() {
@@ -59,146 +30,137 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _entries = raw.map(_CaffeineEntry.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
-      _loaded = true;
-    });
+    final raw = readList(_kStore);
+    raw.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    if (mounted) setState(() { _entries = raw; _loaded = true; });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _entries.map((e) => e.toJson()).toList());
+  Future<void> _persist() => writeList(_kStore, _entries);
 
-  bool _isToday(DateTime d) {
-    final now = DateTime.now();
-    return d.year == now.year && d.month == now.month && d.day == now.day;
-  }
+  List<FieldDef> _fields() => [
+        const FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        FieldDef('source', FieldKind.choice, labelKey: 'caffeine.source', options: [for (final s in _sources) FieldOption(s, 'caffeine.$s')]),
+        const FieldDef('mg', FieldKind.integer, labelKey: 'caffeine.amount_mg', hintKey: 'caffeine.custom_mg_placeholder', requiredField: true),
+        const FieldDef('time', FieldKind.time, labelKey: 'caffeine.time'),
+        const FieldDef('notes', FieldKind.text, labelKey: 'common.notes'),
+      ];
 
-  List<_CaffeineEntry> get _todayEntries => _entries.where((e) => _isToday(e.time)).toList();
-  int get _todayTotal => _todayEntries.fold(0, (sum, e) => sum + e.mg);
-
-  Future<void> _add(String sourceKey, int mg) async {
+  Future<void> _openForm({Map<String, dynamic>? edit}) async {
+    final res = await showParityForm(
+      context,
+      titleKey: edit != null ? 'common.edit' : 'caffeine.log_intake',
+      fields: _fields(),
+      initial: {'date': todayYmd(), 'source': 'coffee', 'time': hhmm(DateTime.now()), if (edit != null) ...edit},
+      saveKey: 'common.save',
+    );
+    if (res == null || res['mg'] == null) return;
+    final entry = <String, dynamic>{
+      'id': edit?['id'] ?? newId(),
+      'date': res['date'] ?? todayYmd(),
+      'source': res['source'] ?? 'coffee',
+      'mg': res['mg'],
+      'time': res['time'] ?? hhmm(DateTime.now()),
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+    };
     setState(() {
-      _entries.insert(0, _CaffeineEntry(id: DateTime.now().microsecondsSinceEpoch.toString(), sourceKey: sourceKey, mg: mg, time: DateTime.now()));
+      if (edit != null) {
+        final i = _entries.indexWhere((e) => e['id'] == edit['id']);
+        if (i >= 0) _entries[i] = entry; else _entries.insert(0, entry);
+      } else {
+        _entries.insert(0, entry);
+      }
+      _entries.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
     });
     await _persist();
   }
 
-  Future<void> _delete(String id) async {
-    setState(() => _entries.removeWhere((e) => e.id == id));
+  Future<void> _delete(Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'common.delete')) return;
+    setState(() => _entries.removeWhere((x) => x['id'] == e['id']));
     await _persist();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return Scaffold(
-        backgroundColor: c.bgPrimary,
-        appBar: AppBar(title: Text(context.t('caffeine.title'))),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    final overLimit = _todayTotal > _kDailyLimitMg;
-    final progress = (_todayTotal / _kDailyLimitMg).clamp(0.0, 1.0);
-
-    return Scaffold(
-      backgroundColor: c.bgPrimary,
-      appBar: AppBar(title: Text(context.t('caffeine.title'))),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: overLimit ? [c.statusBad, c.statusBad] : c.brandGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(20),
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final today = todayYmd();
+    final todayTotal = _entries.where((e) => e['date'] == today).fold<int>(0, (a, e) => a + ((e['mg'] as num?)?.toInt() ?? 0));
+    const limit = 400;
+    final exceeds = todayTotal > limit;
+    final days = [for (var i = 6; i >= 0; i--) ymd(DateTime.now().subtract(Duration(days: i)))];
+    final weekly = {for (final d in days) d: _entries.where((e) => e['date'] == d).fold<int>(0, (a, e) => a + ((e['mg'] as num?)?.toInt() ?? 0))};
+    final maxWeekly = weekly.values.fold<int>(0, (a, b) => a > b ? a : b).clamp(100, 1 << 30);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        parityHeader(context, titleKey: 'caffeine.title', icon: Icons.coffee_outlined),
+        const SizedBox(height: 14),
+        SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: () => _openForm(), icon: const Icon(Icons.add, size: 18), label: Text(context.t('caffeine.log_intake')))),
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('caffeine.today_caffeine'), value: '$todayTotal ${context.t('caffeine.amount_mg').replaceAll('(mg)', '').trim()}', valueColor: exceeds ? c.statusBad : c.textPrimary),
+          parityStat(context, label: context.t('caffeine.recommended_limit'), value: '$limit mg'),
+          parityStat(context, label: context.t('common.total'), value: '${_entries.length}'),
+          parityStat(context, label: context.t('caffeine.time'), value: _entries.isEmpty ? '—' : (_entries.first['time'] ?? '—').toString()),
+        ]),
+        if (exceeds)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: c.statusBad.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: Text('⚠ ${context.t('caffeine.exceeds_limit')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.statusBad)),
+            ),
           ),
+        const SizedBox(height: 14),
+        OmniCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(context.t('caffeine.today_caffeine').toUpperCase(), style: TextStyle(color: c.brandInk.withOpacity(0.85), fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-              const SizedBox(height: 6),
+              Text(context.t('caffeine.weekly'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
+              const SizedBox(height: 12),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('$_todayTotal', style: TextStyle(color: c.brandInk, fontSize: 36, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 6),
-                  Text('mg / $_kDailyLimitMg mg', style: TextStyle(color: c.brandInk.withOpacity(0.85), fontSize: 13)),
+                  for (final d in days)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text('${weekly[d]}', style: TextStyle(fontSize: 9.5, color: c.textTertiary)),
+                          const SizedBox(height: 4),
+                          Container(
+                            height: 56 * (((weekly[d] ?? 0) / maxWeekly).clamp(0.04, 1.0)),
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(color: (weekly[d] ?? 0) > limit ? c.statusBad : c.brand.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(5)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(d.substring(8, 10), style: TextStyle(fontSize: 10, color: c.textTertiary)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: c.brandInk.withOpacity(0.25), valueColor: AlwaysStoppedAnimation(c.brandInk)),
-              ),
-              if (overLimit) ...[
-                const SizedBox(height: 10),
-                Text(context.t('caffeine.exceeds_limit'), style: TextStyle(color: c.brandInk, fontSize: 12, fontWeight: FontWeight.w600)),
-              ],
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(context.t('caffeine.select_source'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.3,
-          children: [
-            for (final src in _kSources)
-              OmniCard(
-                onTap: () => _add(src.labelKey, src.mg),
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(context.t(src.labelKey), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
-                    const SizedBox(height: 4),
-                    Text('${src.mg}mg', style: TextStyle(fontSize: 11, color: c.textTertiary)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Text(context.t('caffeine.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        if (_todayEntries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('caffeine.no_entries'), style: TextStyle(color: c.textMuted))),
-          )
+        const SizedBox(height: 14),
+        Text('${context.t('caffeine.history')} (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 8),
+        if (_entries.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('caffeine.no_entries'), style: TextStyle(color: c.textMuted))))
         else
-          Column(
-            children: [
-              for (final e in _todayEntries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Icon(Icons.local_cafe, size: 15, color: c.brand),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text('${context.t(e.sourceKey)} · ${e.mg}mg', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary))),
-                        Text(DateFormat('HH:mm').format(e.time), style: TextStyle(fontSize: 12, color: c.textTertiary)),
-                        IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(e.id)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          for (final e in _entries)
+            parityLogRow(
+              context,
+              title: '${context.t('caffeine.${e['source'] ?? 'coffee'}')} · ${e['mg'] ?? 0} mg',
+              subtitle: '${fmtDateShort(context, (e['date'] ?? '').toString())} · ${e['time'] ?? ''}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+              onEdit: () => _openForm(edit: e),
+              onDelete: () => _delete(e),
+            ),
+        parityTip(context, 'caffeine'),
       ],
-        ),
-      ),
     );
   }
 }

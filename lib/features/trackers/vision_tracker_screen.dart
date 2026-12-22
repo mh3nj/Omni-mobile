@@ -1,33 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_vision';
-
-const _kSymptoms = ['blurred_vision', 'eye_pain', 'floaters', 'double_vision', 'light_sensitivity'];
-
-class _EyeExam {
-  final String id;
-  final String doctor;
-  final String clinic;
-  final List<String> symptoms;
-  final DateTime date;
-
-  _EyeExam({required this.id, required this.doctor, this.clinic = '', this.symptoms = const [], required this.date});
-
-  Map<String, dynamic> toJson() => {'id': id, 'doctor': doctor, 'clinic': clinic, 'symptoms': symptoms, 'date': date.toIso8601String()};
-  factory _EyeExam.fromJson(Map<String, dynamic> j) => _EyeExam(
-        id: j['id'] as String,
-        doctor: j['doctor'] as String,
-        clinic: (j['clinic'] as String?) ?? '',
-        symptoms: List<String>.from((j['symptoms'] as List?) ?? const []),
-        date: DateTime.parse(j['date'] as String),
-      );
-}
+const _kRx = 'omni_vision_prescriptions';
+const _kExams = 'omni_vision_exams';
 
 class VisionTrackerScreen extends StatefulWidget {
   const VisionTrackerScreen({super.key});
@@ -37,8 +17,10 @@ class VisionTrackerScreen extends StatefulWidget {
 }
 
 class _VisionTrackerScreenState extends State<VisionTrackerScreen> {
-  List<_EyeExam> _exams = [];
+  List<Map<String, dynamic>> _rx = [];
+  List<Map<String, dynamic>> _exams = [];
   bool _loaded = false;
+  String _tab = 'rx';
 
   @override
   void initState() {
@@ -48,217 +30,209 @@ class _VisionTrackerScreenState extends State<VisionTrackerScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _exams = raw.map(_EyeExam.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
-      _loaded = true;
-    });
+    final rx = readList(_kRx)..sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    final ex = readList(_kExams)..sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    if (mounted) setState(() { _rx = rx; _exams = ex; _loaded = true; });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _exams.map((e) => e.toJson()).toList());
-
-  Future<void> _add(String doctor, String clinic, List<String> symptoms) async {
-    setState(() {
-      _exams.insert(0, _EyeExam(id: DateTime.now().microsecondsSinceEpoch.toString(), doctor: doctor, clinic: clinic, symptoms: symptoms, date: DateTime.now()));
-    });
-    await _persist();
+  Future<void> _persist() async {
+    await writeList(_kRx, _rx);
+    await writeList(_kExams, _exams);
   }
 
-  Future<void> _delete(String id) async {
-    setState(() => _exams.removeWhere((e) => e.id == id));
-    await _persist();
-  }
-
-  void _openAddSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddExamSheet(onSubmit: _add),
+  Future<void> _openRx({Map<String, dynamic>? edit}) async {
+    final res = await showParityForm(
+      context,
+      titleKey: edit != null ? 'vision.edit' : 'vision.add_prescription',
+      fields: [
+        const FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        const FieldDef('leftSphere', FieldKind.decimal, labelKey: 'vision.left_eye'),
+        const FieldDef('leftCylinder', FieldKind.decimal, labelKey: 'vision.cylinder'),
+        const FieldDef('leftAxis', FieldKind.integer, labelKey: 'vision.axis'),
+        const FieldDef('rightSphere', FieldKind.decimal, labelKey: 'vision.right_eye'),
+        const FieldDef('rightCylinder', FieldKind.decimal, labelKey: 'vision.cylinder'),
+        const FieldDef('rightAxis', FieldKind.integer, labelKey: 'vision.axis'),
+        const FieldDef('visualAcuityLeft', FieldKind.text, labelKey: 'vision.visual_acuity'),
+        const FieldDef('visualAcuityRight', FieldKind.text, labelKey: 'vision.visual_acuity'),
+        const FieldDef('intraocularPressureLeft', FieldKind.decimal, labelKey: 'vision.eye_pressure'),
+        const FieldDef('intraocularPressureRight', FieldKind.decimal, labelKey: 'vision.eye_pressure'),
+        FieldDef('symptoms', FieldKind.multiChoice, labelKey: 'skin.issues', storeLabel: true, options: [
+          for (final s in ['blurred_vision', 'floaters', 'double_vision', 'eye_pain', 'redness', 'light_sensitivity', 'night_blindness', 'vision_loss']) FieldOption(s, 'vision.$s'),
+        ]),
+        const FieldDef('notes', FieldKind.text, labelKey: 'common.notes'),
+      ],
+      initial: {
+        'date': todayYmd(),
+        'leftSphere': null,
+        'leftCylinder': null,
+        'leftAxis': null,
+        'rightSphere': null,
+        'rightCylinder': null,
+        'rightAxis': null,
+        'symptoms': <String>[],
+        if (edit != null) ...edit,
+      },
     );
+    if (res == null) return;
+    final entry = <String, dynamic>{
+      'id': edit?['id'] ?? newId(),
+      'date': res['date'] ?? todayYmd(),
+      'leftSphere': res['leftSphere'] ?? 0,
+      'leftCylinder': res['leftCylinder'] ?? 0,
+      'leftAxis': res['leftAxis'] ?? 0,
+      'rightSphere': res['rightSphere'] ?? 0,
+      'rightCylinder': res['rightCylinder'] ?? 0,
+      'rightAxis': res['rightAxis'] ?? 0,
+      if ((res['visualAcuityLeft'] ?? '').toString().isNotEmpty) 'visualAcuityLeft': res['visualAcuityLeft'],
+      if ((res['visualAcuityRight'] ?? '').toString().isNotEmpty) 'visualAcuityRight': res['visualAcuityRight'],
+      if (res['intraocularPressureLeft'] != null) 'intraocularPressureLeft': res['intraocularPressureLeft'],
+      if (res['intraocularPressureRight'] != null) 'intraocularPressureRight': res['intraocularPressureRight'],
+      if (((res['symptoms'] as List?) ?? const []).isNotEmpty) 'symptoms': res['symptoms'],
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+    };
+    setState(() {
+      if (edit != null) {
+        final i = _rx.indexWhere((e) => e['id'] == edit['id']);
+        if (i >= 0) _rx[i] = entry;
+      } else {
+        _rx.insert(0, entry);
+      }
+      _rx.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    });
+    await _persist();
   }
+
+  Future<void> _openExam({Map<String, dynamic>? edit}) async {
+    final res = await showParityForm(
+      context,
+      titleKey: edit != null ? 'vision.edit' : 'vision.add_exam',
+      fields: const [
+        FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        FieldDef('doctorName', FieldKind.text, labelKey: 'vision.doctor'),
+        FieldDef('clinic', FieldKind.text, labelKey: 'vision.clinic'),
+        FieldDef('dilatedExam', FieldKind.toggle, labelKey: 'vision.dilated_exam'),
+        FieldDef('retinopathyDetected', FieldKind.toggle, labelKey: 'vision.retinopathy'),
+        FieldDef('retinopathyStage', FieldKind.choice, labelKey: 'vision.retinopathy_stage', options: [
+          FieldOption('none', 'vision.no_retinopathy'),
+          FieldOption('mild', 'vision.mild_npdr'),
+          FieldOption('moderate', 'vision.moderate_npdr'),
+          FieldOption('severe', 'vision.severe_npdr'),
+          FieldOption('proliferative', 'vision.proliferative'),
+        ], visibleWhen: _hasRet),
+        FieldDef('macularEdema', FieldKind.toggle, labelKey: 'vision.macular_edema'),
+        FieldDef('treatmentGiven', FieldKind.text, labelKey: 'vision.treatment'),
+        FieldDef('nextExamDate', FieldKind.date, labelKey: 'vision.next_exam'),
+        FieldDef('notes', FieldKind.text, labelKey: 'common.notes'),
+      ],
+      initial: {
+        'date': todayYmd(),
+        'dilatedExam': false,
+        'retinopathyDetected': false,
+        'retinopathyStage': 'none',
+        'macularEdema': false,
+        'nextExamDate': todayYmd(),
+        if (edit != null) ...edit,
+      },
+    );
+    if (res == null) return;
+    final detected = res['retinopathyDetected'] == true;
+    final entry = <String, dynamic>{
+      'id': edit?['id'] ?? newId(),
+      'date': res['date'] ?? todayYmd(),
+      'doctorName': res['doctorName'] ?? '',
+      'clinic': res['clinic'] ?? '',
+      'dilatedExam': res['dilatedExam'] == true,
+      'retinopathyDetected': detected,
+      if (detected) 'retinopathyStage': res['retinopathyStage'] ?? 'none',
+      'macularEdema': res['macularEdema'] == true,
+      if ((res['treatmentGiven'] ?? '').toString().isNotEmpty) 'treatmentGiven': res['treatmentGiven'],
+      'nextExamDate': res['nextExamDate'] ?? todayYmd(),
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+    };
+    setState(() {
+      if (edit != null) {
+        final i = _exams.indexWhere((e) => e['id'] == edit['id']);
+        if (i >= 0) _exams[i] = entry;
+      } else {
+        _exams.insert(0, entry);
+      }
+      _exams.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    });
+    await _persist();
+  }
+
+  static bool _hasRet(Map<String, dynamic> v) => v['retinopathyDetected'] == true;
+
+  Future<void> _delete(List<Map<String, dynamic>> list, Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'common.delete')) return;
+    setState(() => list.removeWhere((x) => x['id'] == e['id']));
+    await _persist();
+  }
+
+  String _retLabel(BuildContext context, dynamic stage) {
+    const map = {'none': 'vision.no_retinopathy', 'mild': 'vision.mild_npdr', 'moderate': 'vision.moderate_npdr', 'severe': 'vision.severe_npdr', 'proliferative': 'vision.proliferative'};
+    return context.t(map[stage] ?? 'vision.no_retinopathy');
+  }
+
+  String _rxShort(dynamic v) => v == null ? '-' : v.toString();
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
-    }
-    final last = _exams.isEmpty ? null : _exams.first;
-
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final latestRx = _rx.isEmpty ? null : _rx.first;
+    final lastExam = _exams.isEmpty ? null : _exams.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        parityHeader(context, titleKey: 'vision.title', icon: Icons.visibility_outlined),
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('vision.latest_rx'), value: latestRx == null ? '—' : '${fmtDateShort(context, latestRx['date'].toString())}\nL ${_rxShort(latestRx['leftSphere'])} · R ${_rxShort(latestRx['rightSphere'])}'),
+          parityStat(context, label: context.t('vision.last_exam'), value: lastExam == null ? '—' : fmtDateShort(context, lastExam['date'].toString())),
+          parityStat(context, label: context.t('vision.retinopathy'), value: lastExam == null ? context.t('vision.no_exams') : (lastExam['retinopathyDetected'] == true ? _retLabel(context, lastExam['retinopathyStage'] ?? 'none') : context.t('vision.no_retinopathy')), valueColor: lastExam?['retinopathyDetected'] == true ? c.statusWarn : c.textPrimary),
+          parityStat(context, label: context.t('vision.next_exam'), value: lastExam == null ? '—' : fmtDateShort(context, (lastExam['nextExamDate'] ?? '').toString())),
+        ]),
+        const SizedBox(height: 14),
         Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.visibility_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('vision.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
+            ChoiceChip(label: Text(context.t('vision.prescription_history')), selected: _tab == 'rx', onSelected: (_) => setState(() => _tab = 'rx')),
+            const SizedBox(width: 8),
+            ChoiceChip(label: Text(context.t('vision.exam_records')), selected: _tab == 'exam', onSelected: (_) => setState(() => _tab = 'exam')),
           ],
         ),
-        const SizedBox(height: 18),
-        OmniCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(context.t('vision.last_exam'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-              const SizedBox(height: 6),
-              Text(
-                last == null ? context.t('common.no_data') : DateFormat('MMM d, y').format(last.date),
-                style: TextStyle(fontSize: last == null ? 13 : 18, fontWeight: FontWeight.w700, color: last == null ? c.textMuted : c.textPrimary),
+        const SizedBox(height: 12),
+        if (_tab == 'rx') ...[
+          SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: () => _openRx(), icon: const Icon(Icons.add, size: 18), label: Text(context.t('vision.add_prescription')))),
+          const SizedBox(height: 12),
+          if (_rx.isEmpty)
+            Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('vision.no_prescriptions'), style: TextStyle(color: c.textMuted))))
+          else
+            for (final e in _rx)
+              parityLogRow(
+                context,
+                title: fmtDateShort(context, (e['date'] ?? '').toString()),
+                subtitle: '${context.t('vision.right_eye')}: SPH ${_rxShort(e['rightSphere'])} CYL ${_rxShort(e['rightCylinder'])} AXIS ${_rxShort(e['rightAxis'])} · VA ${e['visualAcuityRight'] ?? '-'} · IOP ${e['intraocularPressureRight'] ?? '-'}\n${context.t('vision.left_eye')}: SPH ${_rxShort(e['leftSphere'])} CYL ${_rxShort(e['leftCylinder'])} AXIS ${_rxShort(e['leftAxis'])} · VA ${e['visualAcuityLeft'] ?? '-'} · IOP ${e['intraocularPressureLeft'] ?? '-'}${((e['symptoms'] as List?) ?? const []).isNotEmpty ? '\n${(e['symptoms'] as List).join(', ')}' : ''}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+                onEdit: () => _openRx(edit: e),
+                onDelete: () => _delete(_rx, e),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('vision.add_exam'))),
-        ),
-        const SizedBox(height: 22),
-        Text(context.t('vision.exam_records'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        if (_exams.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('vision.no_exams'), style: TextStyle(color: c.textMuted))),
-          )
-        else
-          Column(
-            children: [
-              for (final e in _exams)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(e.doctor, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-                              if (e.clinic.isNotEmpty) Text(e.clinic, style: TextStyle(fontSize: 12, color: c.textTertiary)),
-                              if (e.symptoms.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [for (final s in e.symptoms) _SymptomChip(label: context.t('vision.$s'))],
-                                  ),
-                                ),
-                              Text(DateFormat('MMM d, y').format(e.date), style: TextStyle(fontSize: 11, color: c.textMuted)),
-                            ],
-                          ),
-                        ),
-                        IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(e.id)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        ] else ...[
+          SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: () => _openExam(), icon: const Icon(Icons.add, size: 18), label: Text(context.t('vision.add_exam')))),
+          const SizedBox(height: 12),
+          if (_exams.isEmpty)
+            Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('vision.no_exams'), style: TextStyle(color: c.textMuted))))
+          else
+            for (final e in _exams)
+              parityLogRow(
+                context,
+                title: '${fmtDateShort(context, (e['date'] ?? '').toString())}${(e['doctorName'] ?? '').toString().isNotEmpty ? ' · ${e['doctorName']}' : ''}',
+                subtitle: '${(e['clinic'] ?? '').toString().isNotEmpty ? '${e['clinic']} · ' : ''}${context.t('vision.dilated_exam')}: ${e['dilatedExam'] == true ? context.t('gallbladder.yes') : context.t('gallbladder.no')} · ${context.t('vision.retinopathy')}: ${e['retinopathyDetected'] == true ? _retLabel(context, e['retinopathyStage']) : context.t('vision.no_retinopathy')} · ${context.t('vision.macular_edema')}: ${e['macularEdema'] == true ? context.t('gallbladder.yes') : context.t('gallbladder.no')}${(e['treatmentGiven'] ?? '').toString().isNotEmpty ? '\n${context.t('vision.treatment')}: ${e['treatmentGiven']}' : ''} · ${context.t('vision.next_exam')}: ${fmtDateShort(context, (e['nextExamDate'] ?? '').toString())}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+                onEdit: () => _openExam(edit: e),
+                onDelete: () => _delete(_exams, e),
+              ),
+        ],
+        parityTip(context, 'vision'),
       ],
-    );
-  }
-}
-
-class _SymptomChip extends StatelessWidget {
-  final String label;
-  const _SymptomChip({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: c.statusWarn.withOpacity(0.14), borderRadius: BorderRadius.circular(8)),
-      child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.statusWarn)),
-    );
-  }
-}
-
-class _AddExamSheet extends StatefulWidget {
-  final Future<void> Function(String doctor, String clinic, List<String> symptoms) onSubmit;
-  const _AddExamSheet({required this.onSubmit});
-
-  @override
-  State<_AddExamSheet> createState() => _AddExamSheetState();
-}
-
-class _AddExamSheetState extends State<_AddExamSheet> {
-  final _doctorController = TextEditingController();
-  final _clinicController = TextEditingController();
-  final Set<String> _symptoms = {};
-
-  @override
-  void dispose() {
-    _doctorController.dispose();
-    _clinicController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
-              const SizedBox(height: 18),
-              Text(context.t('vision.add_exam'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
-              const SizedBox(height: 16),
-              TextField(controller: _doctorController, autofocus: true, decoration: InputDecoration(labelText: context.t('vision.doctor'))),
-              const SizedBox(height: 14),
-              TextField(controller: _clinicController, decoration: InputDecoration(labelText: context.t('vision.clinic'))),
-              const SizedBox(height: 14),
-              Text(context.t('vision.symptoms'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final s in _kSymptoms)
-                    FilterChip(
-                      label: Text(context.t('vision.$s')),
-                      selected: _symptoms.contains(s),
-                      onSelected: (sel) => setState(() => sel ? _symptoms.add(s) : _symptoms.remove(s)),
-                      selectedColor: c.brand,
-                      labelStyle: TextStyle(color: _symptoms.contains(s) ? c.brandInk : c.textSecondary, fontWeight: FontWeight.w600, fontSize: 12),
-                      backgroundColor: c.bgTertiary,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final doctor = _doctorController.text.trim();
-                    if (doctor.isEmpty) return;
-                    await widget.onSubmit(doctor, _clinicController.text.trim(), _symptoms.toList());
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  child: Text(context.t('common.save')),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -66,5 +66,13 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Omni records voice notes for your health log.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Omni uses speech recognition for hands-free quick logging.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Omni attaches photos to your health records.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Omni takes photos for your health records.</string>
 </dict>
 </plist>

@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/i18n/app_localizations.dart';
+import '../../core/services/data_portability.dart';
+import '../../core/services/legacy_migration.dart';
+import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/omni_logo.dart';
@@ -56,6 +60,30 @@ class _AppShellState extends State<AppShell> {
   String? _selectedOrgan;
   int _dataVersion = 0;
   DateTime? _lastBackPressTime;
+  Timer? _backupTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    omniDataRevision.addListener(_onDataRevision);
+    _backupTimer = Timer.periodic(const Duration(minutes: 1), (_) => runAutoBackupIfDue());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await LocalStore.instance.init();
+      await migrateLegacyStorage();
+      await runAutoBackupIfDue();
+    });
+  }
+
+  @override
+  void dispose() {
+    omniDataRevision.removeListener(_onDataRevision);
+    _backupTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onDataRevision() {
+    if (mounted) setState(() => _dataVersion++);
+  }
 
   Future<void> _openQuickLog() async {
     await showQuickLogSheet(context, onLogged: () {

@@ -5,24 +5,11 @@ import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
 
-const _kStoreKey = 'omni_water';
-const _kDailyGoalMl = 2000;
-const _kQuickAmounts = [200, 330, 500];
-
-class _WaterEntry {
-  final String id;
-  final int amountMl;
-  final DateTime time;
-  _WaterEntry({required this.id, required this.amountMl, required this.time});
-
-  Map<String, dynamic> toJson() => {'id': id, 'amountMl': amountMl, 'time': time.toIso8601String()};
-  factory _WaterEntry.fromJson(Map<String, dynamic> j) => _WaterEntry(
-        id: j['id'] as String,
-        amountMl: (j['amountMl'] as num).toInt(),
-        time: DateTime.parse(j['time'] as String),
-      );
-}
+const _kStore = 'omni_water';
+const _goal = 2000;
+const _glass = 250;
 
 class WaterTrackerScreen extends StatefulWidget {
   const WaterTrackerScreen({super.key});
@@ -32,8 +19,9 @@ class WaterTrackerScreen extends StatefulWidget {
 }
 
 class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
-  List<_WaterEntry> _entries = [];
+  List<Map<String, dynamic>> _entries = [];
   bool _loaded = false;
+  final _customCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -41,211 +29,167 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _customCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _entries = raw.map(_WaterEntry.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
-      _loaded = true;
-    });
+    if (mounted) setState(() { _entries = readList(_kStore); _loaded = true; });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _entries.map((e) => e.toJson()).toList());
+  Future<void> _persist() => writeList(_kStore, _entries);
 
-  bool _isToday(DateTime d) {
-    final now = DateTime.now();
-    return d.year == now.year && d.month == now.month && d.day == now.day;
+  int get _todayTotal {
+    final today = todayYmd();
+    return _entries.where((e) => e['date'] == today).fold<int>(0, (a, e) => a + ((e['amount'] as num?)?.toInt() ?? 0));
   }
 
-  List<_WaterEntry> get _todayEntries => _entries.where((e) => _isToday(e.time)).toList();
-  int get _todayTotal => _todayEntries.fold(0, (sum, e) => sum + e.amountMl);
-
-  Future<void> _addAmount(int ml) async {
-    setState(() {
-      _entries.insert(0, _WaterEntry(id: DateTime.now().microsecondsSinceEpoch.toString(), amountMl: ml, time: DateTime.now()));
-    });
+  Future<void> _addWater(int amount) async {
+    if (amount <= 0) return;
+    final entry = {'id': newId(), 'date': todayYmd(), 'amount': amount, 'timestamp': DateTime.now().toIso8601String()};
+    setState(() => _entries.insert(0, entry));
     await _persist();
   }
 
-  Future<void> _delete(String id) async {
-    setState(() => _entries.removeWhere((e) => e.id == id));
+  Future<void> _addCustom() async {
+    final n = int.tryParse(_customCtrl.text.trim());
+    if (n == null || n <= 0) return;
+    await _addWater(n);
+    _customCtrl.clear();
+  }
+
+  Future<void> _delete(Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'water.delete_confirm')) return;
+    setState(() => _entries.removeWhere((x) => x['id'] == e['id']));
     await _persist();
   }
 
-  void _openCustomSheet() {
-    final controller = TextEditingController();
-    final c = context.colors;
-    showModalBottomSheet(
+  Future<void> _edit(Map<String, dynamic> e) async {
+    final ctrl = TextEditingController(text: '${e['amount'] ?? ''}');
+    final res = await showDialog<int>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(context.t('water.custom_amount'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.textPrimary)),
-              const SizedBox(height: 14),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: context.t('water.ml')),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final v = int.tryParse(controller.text.trim());
-                    if (v == null || v <= 0) return;
-                    await _addAmount(v);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  child: Text(context.t('common.add')),
-                ),
-              ),
-            ],
-          ),
-        ),
+      builder: (ctx) => AlertDialog(
+        title: Text(context.t('water.edit')),
+        content: TextField(controller: ctrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('water.amount'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(context.t('common.cancel'))),
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(int.tryParse(ctrl.text.trim())), child: Text(context.t('common.save'))),
+        ],
       ),
     );
+    ctrl.dispose();
+    if (res == null || res <= 0) return;
+    setState(() {
+      final i = _entries.indexWhere((x) => x['id'] == e['id']);
+      if (i >= 0) _entries[i] = {...e, 'amount': res};
+    });
+    await _persist();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
-    }
-    final progress = (_todayTotal / _kDailyGoalMl).clamp(0.0, 1.0);
-
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final progress = (_todayTotal / _goal).clamp(0.0, 1.0);
+    final today = todayYmd();
+    final days = [for (var i = 6; i >= 0; i--) ymd(DateTime.now().subtract(Duration(days: i)))];
+    final weekly = {for (final d in days) d: _entries.where((e) => e['date'] == d).fold<int>(0, (a, e) => a + ((e['amount'] as num?)?.toInt() ?? 0))};
+    final maxWeekly = weekly.values.fold<int>(0, (a, b) => a > b ? a : b).clamp(500, 1 << 30);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.water_drop_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('water.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
-          ],
-        ),
-        const SizedBox(height: 18),
-
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: c.brandGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(20),
-          ),
+        parityHeader(context, titleKey: 'water.title', icon: Icons.water_drop_outlined),
+        const SizedBox(height: 14),
+        OmniCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(context.t('water.today').toUpperCase(), style: TextStyle(color: c.brandInk.withOpacity(0.85), fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-              const SizedBox(height: 6),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text('$_todayTotal', style: TextStyle(color: c.brandInk, fontSize: 36, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 6),
-                  Text('/ $_kDailyGoalMl ${context.t('water.ml')}', style: TextStyle(color: c.brandInk.withOpacity(0.85), fontSize: 13)),
+                  Expanded(child: Text(context.t('water.today'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary))),
+                  Text('$_todayTotal / $_goal ${context.t('water.ml')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.brand)),
                 ],
               ),
+              const SizedBox(height: 10),
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 12, backgroundColor: c.bgTertiary, color: c.brand)),
+              const SizedBox(height: 8),
+              Text('${(progress * 100).round()}% · ${context.t('water.daily_goal')}: $_goal ${context.t('water.ml')}', style: TextStyle(fontSize: 12, color: c.textTertiary)),
+              if (_todayTotal >= _goal) Padding(padding: const EdgeInsets.only(top: 6), child: Text('✓ ${context.t('water.goal_achieved')}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.statusGood))),
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 7,
-                  backgroundColor: c.brandInk.withOpacity(0.25),
-                  valueColor: AlwaysStoppedAnimation(c.brandInk),
-                ),
+              Text(context.t('water.quick_add'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(onPressed: () => _addWater(_glass), label: Text('1 ${context.t('water.glass')} ($_glass${context.t('water.ml')})')),
+                  ActionChip(onPressed: () => _addWater(_glass * 2), label: Text('2 ${context.t('water.glasses')} (${_glass * 2}${context.t('water.ml')})')),
+                  ActionChip(onPressed: () => _addWater(500), label: Text('${context.t('water.bottle')} (500${context.t('water.ml')})')),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: TextField(controller: _customCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('water.custom_amount'), suffixText: context.t('water.ml')))),
+                  const SizedBox(width: 8),
+                  ElevatedButton(onPressed: _addCustom, child: Text(context.t('common.add'))),
+                ],
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-
-        Text(context.t('water.quick_add'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            for (final amount in _kQuickAmounts) ...[
-              Expanded(
-                child: OmniCard(
-                  onTap: () => _addAmount(amount),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Column(
-                    children: [
-                      Icon(Icons.local_drink_outlined, color: c.brand, size: 20),
-                      const SizedBox(height: 6),
-                      Text('${amount}ml', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: OmniCard(
-                onTap: _openCustomSheet,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Column(
-                  children: [
-                    Icon(Icons.add, color: c.textSecondary, size: 20),
-                    const SizedBox(height: 6),
-                    Text(context.t('common.add'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
-
-        Text(context.t('water.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        if (_todayEntries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('water.no_entries'), style: TextStyle(color: c.textMuted))),
-          )
-        else
-          Column(
+        const SizedBox(height: 14),
+        OmniCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final e in _todayEntries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Icon(Icons.water_drop, size: 16, color: c.brand),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text('${e.amountMl} ${context.t('water.ml')}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                        ),
-                        Text(DateFormat('HH:mm').format(e.time), style: TextStyle(fontSize: 12, color: c.textTertiary)),
-                        IconButton(
-                          icon: Icon(Icons.close, size: 16, color: c.textMuted),
-                          onPressed: () => _delete(e.id),
-                        ),
-                      ],
+              Text(context.t('water.weekly'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final d in days)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text('${weekly[d]}', style: TextStyle(fontSize: 9.5, color: c.textTertiary)),
+                          const SizedBox(height: 4),
+                          Container(
+                            height: 54 * ((weekly[d] ?? 0) / maxWeekly).clamp(0.04, 1.0),
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(color: d == today ? c.brand : c.brand.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(5)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(DateFormat('E').format(DateTime.parse(d)), style: TextStyle(fontSize: 9.5, color: c.textTertiary)),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             ],
           ),
+        ),
+        const SizedBox(height: 14),
+        Text('${context.t('water.history')} (${_entries.length} ${context.t('common.entries')})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 8),
+        if (_entries.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('water.no_entries'), style: TextStyle(color: c.textMuted))))
+        else
+          for (final e in _entries)
+            Builder(builder: (ctx) {
+              final ts = DateTime.tryParse((e['timestamp'] ?? '').toString());
+              return parityLogRow(
+                ctx,
+                title: '${e['amount'] ?? 0} ${ctx.t('water.ml')}',
+                subtitle: '${fmtDateShort(ctx, (e['date'] ?? '').toString())}${ts != null ? ' · ${DateFormat('HH:mm').format(ts)}' : ''}',
+                onEdit: () => _edit(e),
+                onDelete: () => _delete(e),
+              );
+            }),
+        parityTip(context, 'water'),
       ],
     );
   }

@@ -73,7 +73,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     }
 
     // Appointments in the next 7 days
-    final appts = LocalStore.instance.getList('omni_doctor_appointments');
+    final appts = LocalStore.instance.getList('omni_appointments');
     for (final a in appts) {
       final date = DateTime.parse(a['date'] as String);
       if (date.isAfter(now) && date.difference(now).inDays <= 7) {
@@ -101,6 +101,19 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
   Future<void> _markAllRead() async {
     setState(() => _readIds = _items.map((i) => i.id).toSet());
+    await LocalStore.instance.setString(_kReadKey, _readIds.join(','));
+  }
+
+  Future<void> _markRead(String id) async {
+    setState(() => _readIds.add(id));
+    await LocalStore.instance.setString(_kReadKey, _readIds.join(','));
+  }
+
+  Future<void> _deleteNotification(String id) async {
+    setState(() {
+      _items.removeWhere((i) => i.id == id);
+      _readIds.remove(id);
+    });
     await LocalStore.instance.setString(_kReadKey, _readIds.join(','));
   }
 
@@ -150,27 +163,50 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                       child: Opacity(
                         opacity: _readIds.contains(item.id) ? 0.55 : 1,
                         child: OmniCard(
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(11)),
-                                child: Icon(item.icon, size: 17, color: c.brand),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(context.t(item.titleKey), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
-                                    Text(item.detail, style: TextStyle(fontSize: 12, color: c.textTertiary)),
-                                  ],
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              _markRead(item.id);
+                              if (item.id.startsWith('pill-')) {
+                                Navigator.of(context).pushNamed('/pill');
+                              } else if (item.id.startsWith('appt-')) {
+                                Navigator.of(context).pushNamed('/doctor');
+                              }
+                            },
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(11)),
+                                  child: Icon(item.icon, size: 17, color: c.brand),
                                 ),
-                              ),
-                              if (!_readIds.contains(item.id))
-                                Container(width: 7, height: 7, decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle)),
-                            ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(context.t(item.titleKey), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
+                                      Text(item.detail, style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                                    ],
+                                  ),
+                                ),
+                                if (!_readIds.contains(item.id))
+                                  Container(width: 7, height: 7, decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle)),
+                                IconButton(
+                                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                                  color: c.statusGood,
+                                  onPressed: () => _markRead(item.id),
+                                  tooltip: context.t('notifications.mark_read'),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline, size: 18),
+                                  color: c.statusBad,
+                                  onPressed: () => _deleteNotification(item.id),
+                                  tooltip: context.t('notifications.delete_notification'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

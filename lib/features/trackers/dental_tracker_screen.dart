@@ -1,44 +1,13 @@
-import 'dart:convert';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_dental';
-const _kTeethIssuesKey = 'omni_teeth_issues';
-const _kDentistVisitsKey = 'omni_dentist_visits';
-
-class _ToothIssue {
-  final int toothNumber; // 1..32
-  final String issue;
-  final int severity; // 1..5
-  final bool treated;
-
-  _ToothIssue({
-    required this.toothNumber,
-    required this.issue,
-    this.severity = 3,
-    this.treated = false,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'toothNumber': toothNumber,
-        'issue': issue,
-        'severity': severity,
-        'treated': treated,
-      };
-
-  factory _ToothIssue.fromJson(Map<String, dynamic> j) => _ToothIssue(
-        toothNumber: (j['toothNumber'] as num?)?.toInt() ?? 1,
-        issue: j['issue'] as String? ?? '',
-        severity: (j['severity'] as num?)?.toInt() ?? 3,
-        treated: (j['treated'] as bool?) ?? false,
-      );
-}
+const _kStore = 'omni_dental';
 
 class DentalTrackerScreen extends StatefulWidget {
   const DentalTrackerScreen({super.key});
@@ -48,11 +17,9 @@ class DentalTrackerScreen extends StatefulWidget {
 }
 
 class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
-  Map<String, Set<String>> _habitLog = {};
-  List<_ToothIssue> _teethIssues = [];
-  List<Map<String, dynamic>> _dentistVisits = [];
+  List<Map<String, dynamic>> _entries = [];
   bool _loaded = false;
-  int? _selectedToothNum;
+  String _date = todayYmd();
 
   @override
   void initState() {
@@ -62,493 +29,300 @@ class _DentalTrackerScreenState extends State<DentalTrackerScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final rawHabits = LocalStore.instance.getString(_kStoreKey);
-    final rawIssues = LocalStore.instance.getList(_kTeethIssuesKey);
-    final rawVisits = LocalStore.instance.getList(_kDentistVisitsKey);
+    final raw = readList(_kStore);
+    raw.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    if (mounted) setState(() { _entries = raw; _loaded = true; });
+  }
 
-    final Map<String, Set<String>> parsedHabits = {};
-    if (rawHabits != null && rawHabits.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawHabits) as Map<String, dynamic>;
-        decoded.forEach((k, v) {
-          parsedHabits[k] = Set<String>.from((v as List).map((e) => e.toString()));
-        });
-      } catch (_) {}
+  Future<void> _persist() => writeList(_kStore, _entries);
+
+  Map<String, dynamic>? _findByDate(String d) {
+    for (final e in _entries) {
+      if (e['date'] == d) return e;
     }
+    return null;
+  }
 
+  Future<void> _saveEntry(Map<String, dynamic> entry, {String? oldId}) async {
     setState(() {
-      _habitLog = parsedHabits;
-      _teethIssues = rawIssues.map((i) => _ToothIssue.fromJson(i)).toList();
-      _dentistVisits = rawVisits;
-      _loaded = true;
+      _entries.removeWhere((e) => e['id'] == (oldId ?? entry['id']) || e['date'] == entry['date']);
+      _entries.insert(0, entry);
+      _entries.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+      _date = entry['date'].toString();
     });
+    await _persist();
   }
 
-  Future<void> _persistHabits() async {
-    final asMap = _habitLog.map((k, v) => MapEntry(k, v.toList()));
-    await LocalStore.instance.setString(_kStoreKey, jsonEncode(asMap));
-  }
-
-  Future<void> _persistIssues() => LocalStore.instance.setList(_kTeethIssuesKey, _teethIssues.map((i) => i.toJson()).toList());
-  Future<void> _persistVisits() => LocalStore.instance.setList(_kDentistVisitsKey, _dentistVisits);
-
-  String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
-
-  bool _isDoneToday(String taskId) => _habitLog[taskId]?.contains(_todayKey) ?? false;
-
-  int _streakFor(String taskId) {
-    final dates = _habitLog[taskId];
-    if (dates == null || dates.isEmpty) return 0;
-    var streak = 0;
-    var cursor = DateTime.now();
-    if (!dates.contains(DateFormat('yyyy-MM-dd').format(cursor))) {
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-    while (dates.contains(DateFormat('yyyy-MM-dd').format(cursor))) {
-      streak++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-    return streak;
-  }
-
-  Future<void> _toggleToday(String taskId) async {
-    setState(() {
-      final set = _habitLog.putIfAbsent(taskId, () => <String>{});
-      if (set.contains(_todayKey)) {
-        set.remove(_todayKey);
-      } else {
-        set.add(_todayKey);
-      }
-    });
-    await _persistHabits();
-  }
-
-  Future<void> _addTeethIssue(int toothNum, String issue, int severity) async {
-    setState(() {
-      _teethIssues.add(_ToothIssue(toothNumber: toothNum, issue: issue, severity: severity));
-    });
-    await _persistIssues();
-  }
-
-  Future<void> _deleteTeethIssue(int index) async {
-    setState(() => _teethIssues.removeAt(index));
-    await _persistIssues();
-  }
-
-  Future<void> _addDentistVisit(String doctor, String findings, String dateStr) async {
-    setState(() {
-      _dentistVisits.insert(0, {
-        'doctor': doctor,
-        'findings': findings,
-        'date': dateStr,
-      });
-    });
-    await _persistVisits();
-  }
-
-  void _openAddIssueSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddTeethIssueSheet(
-        selectedTooth: _selectedToothNum,
-        onSubmit: _addTeethIssue,
-      ),
+  Future<void> _openDaily({Map<String, dynamic>? edit}) async {
+    Map<String, dynamic>? existing = edit ?? _findByDate(_date);
+    final res = await showParityForm(
+      context,
+      titleKey: existing != null ? 'dental.edit' : 'dental.add',
+      fields: const [
+        FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        FieldDef('brushedMorning', FieldKind.toggle, labelKey: 'dental.brushed_morning'),
+        FieldDef('brushedEvening', FieldKind.toggle, labelKey: 'dental.brushed_evening'),
+        FieldDef('flossed', FieldKind.toggle, labelKey: 'dental.flossed'),
+        FieldDef('mouthwash', FieldKind.toggle, labelKey: 'dental.mouthwash'),
+        FieldDef('notes', FieldKind.text, labelKey: 'dental.notes'),
+      ],
+      initial: {
+        'date': _date,
+        'brushedMorning': false,
+        'brushedEvening': false,
+        'flossed': false,
+        'mouthwash': false,
+        if (existing != null) ...existing,
+      },
+      saveKey: 'dental.save',
     );
+    if (res == null) return;
+    final entry = <String, dynamic>{
+      'id': existing?['id'] ?? newId(),
+      'date': res['date'] ?? _date,
+      'brushedMorning': res['brushedMorning'] == true,
+      'brushedEvening': res['brushedEvening'] == true,
+      'flossed': res['flossed'] == true,
+      'mouthwash': res['mouthwash'] == true,
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+      if (existing?['dentistVisit'] != null) 'dentistVisit': existing!['dentistVisit'],
+      if (existing?['teethIssues'] != null) 'teethIssues': existing!['teethIssues'],
+    };
+    await _saveEntry(entry, oldId: existing?['id']?.toString());
   }
 
-  void _openAddDentistVisitSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddDentistVisitSheet(onSubmit: _addDentistVisit),
+  Future<void> _openDentistVisit() async {
+    final existing = _findByDate(_date);
+    final visit = existing?['dentistVisit'] is Map ? Map<String, dynamic>.from(existing!['dentistVisit'] as Map) : null;
+    final res = await showParityForm(
+      context,
+      titleKey: 'dental.log_dentist_visit',
+      fields: const [
+        FieldDef('date', FieldKind.date, labelKey: 'dental.visit_date', requiredField: true),
+        FieldDef('reason', FieldKind.text, labelKey: 'dental.visit_reason'),
+        FieldDef('findings', FieldKind.text, labelKey: 'dental.visit_findings'),
+        FieldDef('nextVisit', FieldKind.date, labelKey: 'dental.next_visit'),
+      ],
+      initial: {'date': _date, 'reason': '', 'findings': '', 'nextVisit': '', if (visit != null) ...visit},
+      saveKey: 'dental.save',
     );
+    if (res == null) return;
+    final entry = existing != null ? Map<String, dynamic>.from(existing) : <String, dynamic>{
+      'id': newId(),
+      'date': _date,
+      'brushedMorning': false,
+      'brushedEvening': false,
+      'flossed': false,
+      'mouthwash': false,
+    };
+    entry['dentistVisit'] = {
+      'date': res['date'] ?? _date,
+      'reason': res['reason'] ?? '',
+      'findings': res['findings'] ?? '',
+      'nextVisit': res['nextVisit'] ?? '',
+    };
+    await _saveEntry(entry, oldId: existing?['id']?.toString());
+  }
+
+  Future<void> _openToothIssue() async {
+    final existing = _findByDate(_date);
+    final res = await showParityForm(
+      context,
+      titleKey: 'dental.add_tooth_issue',
+      fields: const [
+        FieldDef('toothNumber', FieldKind.integer, labelKey: 'dental.tooth_number', requiredField: true),
+        FieldDef('issue', FieldKind.text, labelKey: 'dental.issue', hintKey: 'dental.issue_placeholder', requiredField: true),
+        FieldDef('severity', FieldKind.slider, labelKey: 'dental.severity', min: 1, max: 5, divisions: 4),
+        FieldDef('treated', FieldKind.toggle, labelKey: 'dental.treated'),
+      ],
+      initial: const {'severity': 3, 'treated': false},
+      saveKey: 'dental.save',
+    );
+    if (res == null) return;
+    final n = res['toothNumber'] as int?;
+    if (n == null || n < 1 || n > 32) return;
+    final entry = existing != null ? Map<String, dynamic>.from(existing) : <String, dynamic>{
+      'id': newId(),
+      'date': _date,
+      'brushedMorning': false,
+      'brushedEvening': false,
+      'flossed': false,
+      'mouthwash': false,
+    };
+    final issues = List<Map<String, dynamic>>.from(((entry['teethIssues'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    issues.add({'toothNumber': n, 'issue': res['issue'], 'severity': res['severity'] ?? 3, 'treated': res['treated'] == true});
+    entry['teethIssues'] = issues;
+    await _saveEntry(entry, oldId: existing?['id']?.toString());
+  }
+
+  Future<void> _toggleIssueTreated(Map<String, dynamic> entry, int index) async {
+    final copy = Map<String, dynamic>.from(entry);
+    final issues = List<Map<String, dynamic>>.from(((copy['teethIssues'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    if (index < 0 || index >= issues.length) return;
+    issues[index]['treated'] = issues[index]['treated'] != true;
+    copy['teethIssues'] = issues;
+    await _saveEntry(copy);
+  }
+
+  Future<void> _removeIssue(Map<String, dynamic> entry, int index) async {
+    final copy = Map<String, dynamic>.from(entry);
+    final issues = List<Map<String, dynamic>>.from(((copy['teethIssues'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    if (index < 0 || index >= issues.length) return;
+    issues.removeAt(index);
+    if (issues.isEmpty) {
+      copy.remove('teethIssues');
+    } else {
+      copy['teethIssues'] = issues;
+    }
+    await _saveEntry(copy);
+  }
+
+  Future<void> _delete(Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'dental.delete_confirm')) return;
+    setState(() => _entries.removeWhere((x) => x['id'] == e['id']));
+    await _persist();
+  }
+
+  int _streak(bool Function(Map<String, dynamic>) check) {
+    var s = 0;
+    var day = DateTime.now();
+    while (true) {
+      final key = ymd(day);
+      final e = _findByDate(key);
+      if (e == null || !check(e)) break;
+      s++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return s;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
-    }
-
-    final brushStreak = math.min(_streakFor('brushed_morning'), _streakFor('brushed_evening'));
-
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final brushStreak = _streak((e) => e['brushedMorning'] == true && e['brushedEvening'] == true);
+    final flossStreak = _streak((e) => e['flossed'] == true);
+    final now = DateTime.now();
+    final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final monthlyBrush = _entries.where((e) => (e['date'] ?? '').toString().startsWith(monthKey) && e['brushedMorning'] == true && e['brushedEvening'] == true).length;
+    final totalIssues = _entries.fold<int>(0, (a, e) => a + (((e['teethIssues'] as List?) ?? const []).length));
+    final today = _findByDate(_date);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        parityHeader(context, titleKey: 'dental.title', icon: Icons.mood_outlined),
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('dental.brushing_streak'), value: '$brushStreak ${context.t('common.days')}'),
+          parityStat(context, label: context.t('dental.flossing_streak'), value: '$flossStreak ${context.t('common.days')}'),
+          parityStat(context, label: context.t('dental.monthly_brushing'), value: '$monthlyBrush ${context.t('common.days')}'),
+          parityStat(context, label: context.t('dental.issues'), value: '$totalIssues'),
+        ]),
+        const SizedBox(height: 12),
         Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.sentiment_satisfied_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('dental.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('dental.brushing_streak'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text(context.t('common.days_count', {'count': '$brushStreak'}), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('dental.flossing_streak'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text(context.t('common.days_count', {'count': '${_streakFor('flossed')}'}), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.statusGood)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        // Daily Habit Checklist
-        Text(context.t('common.today'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        for (final task in [
-          {'id': 'brushed_morning', 'label': context.t('dental.brushed_morning'), 'icon': Icons.wb_sunny_outlined},
-          {'id': 'brushed_evening', 'label': context.t('dental.brushed_evening'), 'icon': Icons.nights_stay_outlined},
-          {'id': 'flossed', 'label': context.t('dental.flossed'), 'icon': Icons.linear_scale},
-          {'id': 'mouthwash', 'label': context.t('dental.mouthwash'), 'icon': Icons.water_drop_outlined},
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: OmniCard(
-              onTap: () => _toggleToday(task['id'] as String),
-              child: Row(
-                children: [
-                  Icon(task['icon'] as IconData, size: 18, color: c.textSecondary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(task['label'] as String, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                  ),
-                  Icon(
-                    _isDoneToday(task['id'] as String) ? Icons.check_circle_rounded : Icons.circle_outlined,
-                    color: _isDoneToday(task['id'] as String) ? c.statusGood : c.borderMedium,
-                    size: 22,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        const SizedBox(height: 22),
-
-        // Visual Upper & Lower Jaw Dental Numbering Guide
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(context.t('dental.tooth_map_title'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-            ElevatedButton.icon(
-              onPressed: _openAddIssueSheet,
-              icon: const Icon(Icons.add, size: 15),
-              label: Text(context.t('dental.add_issue'), style: TextStyle(fontSize: 11.5)),
-              style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-            ),
+            Expanded(child: OutlinedButton.icon(onPressed: () async {
+              final p = await showDatePicker(context: context, initialDate: DateTime.tryParse(_date) ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (p != null) setState(() => _date = ymd(p));
+            }, icon: const Icon(Icons.calendar_today_outlined, size: 15), label: Text(fmtDateShort(context, _date)))),
+            const SizedBox(width: 8),
+            Expanded(child: ElevatedButton.icon(onPressed: () => _openDaily(), icon: const Icon(Icons.add, size: 17), label: Text(context.t('dental.add'), overflow: TextOverflow.ellipsis))),
           ],
         ),
         const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(avatar: const Icon(Icons.local_hospital_outlined, size: 16), label: Text(context.t('dental.log_visit')), onPressed: _openDentistVisit),
+            ActionChip(avatar: const Icon(Icons.add_alert_outlined, size: 16), label: Text(context.t('dental.add_issue')), onPressed: _openToothIssue),
+          ],
+        ),
+        const SizedBox(height: 14),
         OmniCard(
-          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(context.t('dental.upper_jaw'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 40,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: 16,
-                  itemBuilder: (context, index) {
-                    final toothNum = index + 1;
-                    final isSelected = _selectedToothNum == toothNum;
-                    final hasIssue = _teethIssues.any((i) => i.toothNumber == toothNum);
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selectedToothNum = isSelected ? null : toothNum),
-                        child: Container(
-                          width: 36,
-                          decoration: BoxDecoration(
-                            color: isSelected ? c.brand : (hasIssue ? c.statusWarn.withValues(alpha: 0.2) : c.bgSecondary),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isSelected ? c.brand : (hasIssue ? c.statusWarn : c.border)),
-                          ),
-                          child: Center(
-                            child: Text(
-                              '#$toothNum',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isSelected ? c.brandInk : (hasIssue ? c.statusWarn : c.textSecondary)),
-                            ),
-                          ),
-                        ),
+              Text('${context.t('dental.title')} · ${fmtDateShort(context, _date)}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
+              const SizedBox(height: 8),
+              if (today == null)
+                Text(context.t('dental.no_entries'), style: TextStyle(fontSize: 12.5, color: c.textMuted))
+              else ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final pair in {
+                      'dental.brushed_morning': today['brushedMorning'] == true,
+                      'dental.brushed_evening': today['brushedEvening'] == true,
+                      'dental.flossed': today['flossed'] == true,
+                      'dental.mouthwash': today['mouthwash'] == true,
+                    }.entries)
+                      Chip(
+                        avatar: Icon(pair.value ? Icons.check_circle : Icons.radio_button_unchecked, size: 15, color: pair.value ? c.statusGood : c.textMuted),
+                        label: Text(context.t(pair.key)),
+                        visualDensity: VisualDensity.compact,
                       ),
-                    );
-                  },
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              Text(context.t('dental.lower_jaw'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 40,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: 16,
-                  itemBuilder: (context, index) {
-                    final toothNum = index + 17;
-                    final isSelected = _selectedToothNum == toothNum;
-                    final hasIssue = _teethIssues.any((i) => i.toothNumber == toothNum);
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selectedToothNum = isSelected ? null : toothNum),
-                        child: Container(
-                          width: 36,
-                          decoration: BoxDecoration(
-                            color: isSelected ? c.brand : (hasIssue ? c.statusWarn.withValues(alpha: 0.2) : c.bgSecondary),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isSelected ? c.brand : (hasIssue ? c.statusWarn : c.border)),
-                          ),
-                          child: Center(
-                            child: Text(
-                              '#$toothNum',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isSelected ? c.brandInk : (hasIssue ? c.statusWarn : c.textSecondary)),
-                            ),
-                          ),
+                if ((today['notes'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(today['notes'].toString(), style: TextStyle(fontSize: 12.5, color: c.textSecondary))),
+                if (today['dentistVisit'] is Map) ...[
+                  const Divider(height: 20),
+                  Text(context.t('dental.dentist_visit'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: c.textPrimary)),
+                  const SizedBox(height: 4),
+                  Builder(builder: (ctx) {
+                    final v = Map<String, dynamic>.from(today['dentistVisit'] as Map);
+                    return Text('${context.t('dental.visit_date')}: ${fmtDateShort(context, (v['date'] ?? '').toString())}\n${context.t('dental.visit_reason')}: ${v['reason'] ?? ''}\n${context.t('dental.visit_findings')}: ${v['findings'] ?? ''}${(v['nextVisit'] ?? '').toString().isNotEmpty ? '\n${context.t('dental.next_visit')}: ${fmtDateShort(context, v['nextVisit'].toString())}' : ''}', style: TextStyle(fontSize: 12, color: c.textSecondary, height: 1.4));
+                  }),
+                ],
+                if (today['teethIssues'] is List && (today['teethIssues'] as List).isNotEmpty) ...[
+                  const Divider(height: 20),
+                  Text(context.t('dental.teeth_issues'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: c.textPrimary)),
+                  for (var i = 0; i < (today['teethIssues'] as List).length; i++)
+                    Builder(builder: (ctx) {
+                      final iss = Map<String, dynamic>.from((today['teethIssues'] as List)[i] as Map);
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text('#${iss['toothNumber']} · ${iss['issue']} · ${context.t('dental.severity')}: ${iss['severity'] ?? 3}/5', style: TextStyle(fontSize: 12, color: c.textSecondary))),
+                            InkWell(onTap: () => _toggleIssueTreated(today, i), child: Text(iss['treated'] == true ? '✓ ${context.t('dental.treated')}' : context.t('dental.treated'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: iss['treated'] == true ? c.statusGood : c.textMuted))),
+                            IconButton(icon: Icon(Icons.close, size: 14, color: c.textMuted), onPressed: () => _removeIssue(today, i)),
+                          ],
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    }),
+                ],
+                Row(
+                  children: [
+                    TextButton(onPressed: () => _openDaily(edit: today), child: Text(context.t('dental.edit'))),
+                    TextButton(onPressed: () => _delete(today), child: Text(context.t('common.delete'), style: const TextStyle(color: Colors.red))),
+                  ],
                 ),
-              ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 12),
-
-        if (_teethIssues.isNotEmpty) ...[
-          Text(context.t('dental.flagged_issues'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
-          const SizedBox(height: 6),
-          for (var i = 0; i < _teethIssues.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: OmniCard(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: c.statusWarn.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
-                      child: Text('#${_teethIssues[i].toothNumber}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c.statusWarn)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(_teethIssues[i].issue, style: TextStyle(fontSize: 13, color: c.textPrimary)),
-                    ),
-                    IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _deleteTeethIssue(i)),
-                  ],
-                ),
-              ),
-            ),
-        ],
-        const SizedBox(height: 22),
-
-        // Dentist Visit Records
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(context.t('dental.dentist_visit'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-            OutlinedButton.icon(
-              onPressed: _openAddDentistVisitSheet,
-              icon: const Icon(Icons.medical_services_outlined, size: 14),
-              label: Text(context.t('dental.log_visit'), style: TextStyle(fontSize: 11.5)),
-              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (_dentistVisits.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(context.t('dental.no_visits'), style: TextStyle(color: c.textMuted, fontSize: 12)),
-          )
+        const SizedBox(height: 14),
+        Text('${context.t('dental.history')} (${_entries.length} ${context.t('dental.entries')})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 8),
+        if (_entries.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('dental.no_entries'), style: TextStyle(color: c.textMuted))))
         else
-          for (final v in _dentistVisits)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(v['doctor']?.toString() ?? context.t('dental.dentist_visit'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                    const SizedBox(height: 2),
-                    Text('${v['date']} · ${v['findings'] ?? ''}', style: TextStyle(fontSize: 12, color: c.textSecondary)),
-                  ],
-                ),
-              ),
-            ),
+          for (final e in _entries)
+            Builder(builder: (ctx) {
+              final v = e['dentistVisit'] is Map ? Map<String, dynamic>.from(e['dentistVisit'] as Map) : null;
+              final iss = (e['teethIssues'] as List?) ?? const [];
+              return parityLogRow(
+                ctx,
+                title: fmtDateShort(ctx, (e['date'] ?? '').toString()),
+                subtitle: '${[if (e['brushedMorning'] == true) ctx.t('dental.brushed_morning'), if (e['brushedEvening'] == true) ctx.t('dental.brushed_evening'), if (e['flossed'] == true) ctx.t('dental.flossed'), if (e['mouthwash'] == true) ctx.t('dental.mouthwash')].join(' · ')}${v != null ? '\n${ctx.t('dental.dentist_visit')}: ${v['reason'] ?? ''} · ${v['findings'] ?? ''}' : ''}${iss.isNotEmpty ? '\n${ctx.t('dental.issues')}: ${iss.length}' : ''}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+                onEdit: () => _openDaily(edit: e),
+                onDelete: () => _delete(e),
+              );
+            }),
+        parityTip(context, 'dental'),
       ],
-    );
-  }
-}
-
-class _AddTeethIssueSheet extends StatefulWidget {
-  final int? selectedTooth;
-  final Future<void> Function(int toothNum, String issue, int severity) onSubmit;
-
-  const _AddTeethIssueSheet({this.selectedTooth, required this.onSubmit});
-
-  @override
-  State<_AddTeethIssueSheet> createState() => _AddTeethIssueSheetState();
-}
-
-class _AddTeethIssueSheetState extends State<_AddTeethIssueSheet> {
-  late int _toothNum;
-  final _issueController = TextEditingController();
-  int _severity = 3;
-
-  @override
-  void initState() {
-    super.initState();
-    _toothNum = widget.selectedTooth ?? 1;
-  }
-
-  @override
-  void dispose() {
-    _issueController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
-            const SizedBox(height: 18),
-            Text(context.t('dental.add_tooth_issue'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
-            const SizedBox(height: 16),
-
-            DropdownButtonFormField<int>(
-              value: _toothNum,
-              decoration: InputDecoration(labelText: context.t('dental.select_tooth')),
-              items: List.generate(32, (i) => i + 1).map((n) => DropdownMenuItem(value: n, child: Text(context.t('dental.tooth_option', {'n': '$n', 'jaw': context.t(n <= 16 ? 'dental.jaw_upper' : 'dental.jaw_lower')})))).toList(),
-              onChanged: (v) => setState(() => _toothNum = v ?? 1),
-            ),
-            const SizedBox(height: 14),
-
-            TextField(controller: _issueController, autofocus: true, decoration: InputDecoration(labelText: context.t('dental.issue_placeholder'))),
-            const SizedBox(height: 14),
-
-            Text(context.t('dental.severity_hint'), style: TextStyle(fontSize: 12, color: c.textSecondary)),
-            Slider(value: _severity.toDouble(), min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => _severity = v.round())),
-            const SizedBox(height: 18),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () async {
-                  final text = _issueController.text.trim();
-                  if (text.isEmpty) return;
-                  await widget.onSubmit(_toothNum, text, _severity);
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: Text(context.t('common.save')),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddDentistVisitSheet extends StatefulWidget {
-  final Future<void> Function(String doctor, String findings, String dateStr) onSubmit;
-
-  const _AddDentistVisitSheet({required this.onSubmit});
-
-  @override
-  State<_AddDentistVisitSheet> createState() => _AddDentistVisitSheetState();
-}
-
-class _AddDentistVisitSheetState extends State<_AddDentistVisitSheet> {
-  final _doctorController = TextEditingController();
-  final _findingsController = TextEditingController();
-  DateTime _date = DateTime.now();
-
-  @override
-  void dispose() {
-    _doctorController.dispose();
-    _findingsController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
-            const SizedBox(height: 18),
-            Text(context.t('dental.log_dentist_visit'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
-            const SizedBox(height: 16),
-
-            TextField(controller: _doctorController, autofocus: true, decoration: InputDecoration(labelText: context.t('dental.dentist_clinic'))),
-            const SizedBox(height: 14),
-            TextField(controller: _findingsController, decoration: InputDecoration(labelText: context.t('dental.findings_details'))),
-            const SizedBox(height: 18),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () async {
-                  final doctor = _doctorController.text.trim();
-                  if (doctor.isEmpty) return;
-                  final dateStr = DateFormat('yyyy-MM-dd').format(_date);
-                  await widget.onSubmit(doctor, _findingsController.text.trim(), dateStr);
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: Text(context.t('common.save')),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

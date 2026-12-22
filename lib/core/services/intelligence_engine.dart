@@ -809,7 +809,7 @@ class IntelligenceEngine {
       'sleep': l('omni_sleep'),
       'water': l('omni_water'),
       'caffeine': l('omni_caffeine'),
-      'food': l('omni_food'),
+      'food': [...l('omni_meals'), ...l('omni_food')],
       'pills': [...l('omni_pills'), ...l('omni_pill_logs')],
       'activity': l('omni_activity'),
       'labs': l('omni_lab_results'),

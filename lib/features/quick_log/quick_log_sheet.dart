@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'dart:convert';
+
 import '../../core/i18n/app_localizations.dart';
+import '../../core/storage/local_store.dart';
 import '../../core/storage/omni_data.dart';
 import '../../theme/app_colors.dart';
 
@@ -51,7 +54,9 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
     final cmd = parts[0];
     final now = DateTime.now();
     final iso = now.toIso8601String();
-    final id = now.microsecondsSinceEpoch.toString();
+    final id = now.millisecondsSinceEpoch.toString();
+    final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final hm = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     var ok = true;
     var message = '';
 
@@ -61,8 +66,11 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
         final safe = amt < 1 ? 1 : amt;
         await OmniData.appendEntry('omni_water', {
           'id': id,
-          'amountMl': safe,
-          'time': iso,
+          'amount': safe,
+          'date': today,
+          'time': hm,
+          'timestamp': iso,
+          'updatedAt': iso,
         });
         if (mounted) message = '+${safe}ml ${context.t('quick_log.water_logged')}';
       } else if (cmd == 'bp') {
@@ -86,7 +94,10 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
             'systolic': sys,
             'diastolic': dia,
             if (pulse != null) 'pulse': pulse,
-            'time': iso,
+            'date': today,
+            'time': hm,
+            'timestamp': iso,
+            'updatedAt': iso,
           });
           if (mounted) message = 'BP $sys/$dia mmHg ${context.t('quick_log.bp_logged')}';
         }
@@ -111,9 +122,12 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
         }
         await OmniData.appendEntry('omni_caffeine', {
           'id': id,
-          'sourceKey': sourceKey,
-          'mg': mg,
-          'time': iso,
+          'amount': mg,
+          'source': sourceKey,
+          'date': today,
+          'time': hm,
+          'timestamp': iso,
+          'updatedAt': iso,
         });
         if (mounted) message = '+${mg}mg ${context.t('quick_log.caffeine_logged')}';
       } else if (cmd == 'glu' || cmd == 'glucose' || cmd == 'g') {
@@ -122,15 +136,19 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
           ok = false;
           if (mounted) message = context.t('quick_log.error');
         } else {
+          final unit = LocalStore.instance.getString('omni_glucose_unit') ?? 'mg/dL';
           await OmniData.appendEntry('omni_glucose', {
             'id': id,
             'value': val,
             'type': now.hour < 10 ? 'fasting' : 'post_meal',
-            'unit': 'mg/dL',
-            'time': iso,
+            'unit': unit,
+            'date': today,
+            'time': hm,
+            'timestamp': iso,
+            'updatedAt': iso,
             'notes': '',
           });
-          if (mounted) message = 'Glucose $val mg/dL ${context.t('quick_log.glucose_logged')}';
+          if (mounted) message = 'Glucose $val $unit ${context.t('quick_log.glucose_logged')}';
         }
       } else if (cmd == 'wt' || cmd == 'weight') {
         final val = parts.length > 1 ? double.tryParse(parts[1]) : null;
@@ -138,12 +156,24 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
           ok = false;
           if (mounted) message = context.t('quick_log.error');
         } else {
+          var imperial = false;
+          try {
+            final prefsRaw = LocalStore.instance.getString('omni_settings');
+            if (prefsRaw != null && prefsRaw.isNotEmpty) {
+              final prefs = jsonDecode(prefsRaw);
+              if (prefs is Map && prefs['unitSystem'] == 'imperial') imperial = true;
+            }
+          } catch (_) {}
+          final weightKg = imperial ? double.parse((val / 2.20462).toStringAsFixed(1)) : val;
           await OmniData.appendEntry('omni_weight', {
             'id': id,
-            'kg': val,
-            'time': iso,
+            'weight': weightKg,
+            'date': today,
+            'time': hm,
+            'timestamp': iso,
+            'updatedAt': iso,
           });
-          if (mounted) message = 'Weight $val kg ${context.t('quick_log.weight_logged')}';
+          if (mounted) message = 'Weight $val ${imperial ? 'lbs' : 'kg'} ${context.t('quick_log.weight_logged')}';
         }
       } else if (cmd == 'slp' || cmd == 'sleep') {
         final dur = parts.length > 1 ? double.tryParse(parts[1]) : null;
@@ -154,14 +184,16 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
           final qualPct = int.tryParse(parts.length > 2 ? parts[2] : '') ?? 80;
           final stars = ((qualPct.clamp(0, 100)) / 20).round().clamp(1, 5);
           final bed = now.subtract(Duration(minutes: (dur * 60).round()));
+          String hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
           await OmniData.appendEntry('omni_sleep', {
             'id': id,
-            'bedtime': bed.toIso8601String(),
-            'waketime': iso,
+            'date': today,
+            'bedtime': hhmm(bed),
+            'wakeTime': hhmm(now),
             'duration': dur,
             'quality': stars,
-            'qualityPct': qualPct.clamp(0, 100),
-            'time': iso,
+            'timestamp': iso,
+            'updatedAt': iso,
             'notes': '',
           });
           message = 'Sleep ${dur}h ($qualPct%)';
@@ -172,15 +204,14 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
           ok = false;
           if (mounted) message = context.t('quick_log.error');
         } else {
-          final hh = now.hour.toString().padLeft(2, '0');
-          final mm = now.minute.toString().padLeft(2, '0');
           await OmniData.appendEntry('omni_pills', {
             'id': id,
             'name': name,
-            'dosage': '',
-            'times': ['$hh:$mm'],
-            'active': true,
-            'notes': '',
+            'date': today,
+            'time': hm,
+            'taken': true,
+            'timestamp': iso,
+            'updatedAt': iso,
           });
           if (mounted) message = 'Pill "$name" ${context.t('quick_log.pill_logged')}';
         }

@@ -1,49 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_activity';
-const _kIntensities = ['light', 'moderate', 'intense'];
-
-class _ActivityEntry {
-  final String id;
-  final int durationMin;
-  final String intensity;
-  final int? calories;
-  final DateTime time;
-  final String notes;
-
-  _ActivityEntry({
-    required this.id,
-    required this.durationMin,
-    required this.intensity,
-    this.calories,
-    required this.time,
-    this.notes = '',
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'durationMin': durationMin,
-        'intensity': intensity,
-        'calories': calories,
-        'time': time.toIso8601String(),
-        'notes': notes,
-      };
-
-  factory _ActivityEntry.fromJson(Map<String, dynamic> j) => _ActivityEntry(
-        id: j['id'] as String,
-        durationMin: (j['durationMin'] as num).toInt(),
-        intensity: j['intensity'] as String,
-        calories: j['calories'] == null ? null : (j['calories'] as num).toInt(),
-        time: DateTime.parse(j['time'] as String),
-        notes: (j['notes'] as String?) ?? '',
-      );
-}
+const _kStore = 'omni_activity';
 
 class ActivityTrackerScreen extends StatefulWidget {
   const ActivityTrackerScreen({super.key});
@@ -53,8 +17,10 @@ class ActivityTrackerScreen extends StatefulWidget {
 }
 
 class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
-  List<_ActivityEntry> _entries = [];
+  List<Map<String, dynamic>> _entries = [];
   bool _loaded = false;
+  String _view = 'list';
+  String _date = todayYmd();
 
   @override
   void initState() {
@@ -64,219 +30,196 @@ class _ActivityTrackerScreenState extends State<ActivityTrackerScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _entries = raw.map(_ActivityEntry.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
-      _loaded = true;
-    });
+    final raw = readList(_kStore);
+    raw.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    if (mounted) setState(() { _entries = raw; _loaded = true; });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _entries.map((e) => e.toJson()).toList());
+  Future<void> _persist() => writeList(_kStore, _entries);
 
-  Future<void> _add(int duration, String intensity, int? calories) async {
+  static const _types = ['walking', 'running', 'gym', 'cycling', 'swimming', 'yoga', 'other'];
+  static const _calMult = {
+    'walking': [3, 4, 5],
+    'running': [9, 11, 13],
+    'gym': [4, 6, 8],
+    'cycling': [5, 8, 10],
+    'swimming': [6, 8, 10],
+    'yoga': [2, 3, 4],
+    'other': [4, 5, 6],
+  };
+
+  int _autoCalories(String type, int duration, String intensity) {
+    final arr = _calMult[type] ?? const [4, 5, 6];
+    final mult = intensity == 'low' ? arr[0] : (intensity == 'high' ? arr[2] : arr[1]);
+    return duration * mult;
+  }
+
+  List<FieldDef> _fields() => [
+        const FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        FieldDef('type', FieldKind.choice, labelKey: 'activity.type', options: [for (final t in _types) FieldOption(t, 'activity.$t')]),
+        const FieldDef('duration', FieldKind.integer, labelKey: 'activity.duration', requiredField: true),
+        const FieldDef('intensity', FieldKind.choice, labelKey: 'activity.intensity', options: [
+          FieldOption('low', 'activity.light'),
+          FieldOption('medium', 'activity.moderate'),
+          FieldOption('high', 'activity.intense'),
+        ]),
+        const FieldDef('calories', FieldKind.integer, labelKey: 'activity.calories', hintKey: 'common.auto'),
+        const FieldDef('steps', FieldKind.integer, labelKey: 'activity.steps'),
+        const FieldDef('distance', FieldKind.decimal, labelKey: 'activity.distance'),
+        const FieldDef('heartRate', FieldKind.integer, labelKey: 'activity.heart_rate'),
+        const FieldDef('bloodSugarBefore', FieldKind.integer, labelKey: 'activity.blood_sugar_before'),
+        const FieldDef('bloodSugarAfter', FieldKind.integer, labelKey: 'activity.blood_sugar_after'),
+        const FieldDef('notes', FieldKind.text, labelKey: 'activity.notes'),
+      ];
+
+  Map<String, dynamic> _defaults() => {
+        'date': _date,
+        'type': 'walking',
+        'intensity': 'medium',
+        'duration': null,
+        'calories': null,
+        'steps': null,
+        'distance': null,
+        'heartRate': null,
+        'bloodSugarBefore': null,
+        'bloodSugarAfter': null,
+        'notes': '',
+      };
+
+  Future<void> _openForm({Map<String, dynamic>? edit}) async {
+    final res = await showParityForm(context, titleKey: edit != null ? 'activity.edit' : 'activity.add', fields: _fields(), initial: {..._defaults(), if (edit != null) ...edit}, saveKey: 'activity.save');
+    if (res == null) return;
+    final duration = res['duration'] as int?;
+    if (duration == null) return;
+    final type = res['type'].toString();
+    final intensity = res['intensity'].toString();
+    final calories = res['calories'] as int? ?? _autoCalories(type, duration, intensity);
+    final entry = <String, dynamic>{
+      'id': edit?['id'] ?? newId(),
+      'date': res['date'] ?? _date,
+      'type': type,
+      'duration': duration,
+      'intensity': intensity,
+      'calories': calories,
+      if (res['steps'] != null) 'steps': res['steps'],
+      if (res['distance'] != null) 'distance': res['distance'],
+      if (res['heartRate'] != null) 'heartRate': res['heartRate'],
+      if (res['bloodSugarBefore'] != null) 'bloodSugarBefore': res['bloodSugarBefore'],
+      if (res['bloodSugarAfter'] != null) 'bloodSugarAfter': res['bloodSugarAfter'],
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+    };
     setState(() {
-      _entries.insert(0, _ActivityEntry(id: DateTime.now().microsecondsSinceEpoch.toString(), durationMin: duration, intensity: intensity, calories: calories, time: DateTime.now()));
+      if (edit != null) {
+        final i = _entries.indexWhere((e) => e['id'] == edit['id']);
+        if (i >= 0) _entries[i] = entry;
+      } else {
+        _entries.insert(0, entry);
+      }
+      _entries.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
     });
     await _persist();
   }
 
-  Future<void> _delete(String id) async {
-    setState(() => _entries.removeWhere((e) => e.id == id));
+  Future<void> _delete(Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'activity.delete_confirm')) return;
+    setState(() => _entries.removeWhere((x) => x['id'] == e['id']));
     await _persist();
   }
 
-  void _openAddSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddActivitySheet(onSubmit: _add),
-    );
-  }
+  int _n(dynamic v) => (v as num?)?.round() ?? 0;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
-    }
-    final totalDuration = _entries.fold(0, (sum, e) => sum + e.durationMin);
-    final totalCalories = _entries.fold(0, (sum, e) => sum + (e.calories ?? 0));
-
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final totalDuration = _entries.fold<int>(0, (a, e) => a + _n(e['duration']));
+    final totalCalories = _entries.fold<int>(0, (a, e) => a + _n(e['calories']));
+    final avgDuration = _entries.isEmpty ? 0 : (totalDuration / _entries.length).round();
+    final days = [for (var i = 6; i >= 0; i--) ymd(DateTime.now().subtract(Duration(days: i)))];
+    final weekly = {for (final d in days) d: _entries.where((e) => e['date'] == d).fold<int>(0, (a, e) => a + _n(e['duration']))};
+    final maxWeekly = weekly.values.fold<int>(0, (a, b) => a > b ? a : b).clamp(30, 1 << 30);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        parityHeader(context, titleKey: 'activity.title', icon: Icons.directions_run_outlined),
+        const SizedBox(height: 14),
         Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.fitness_center_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('activity.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
+            Expanded(child: OutlinedButton.icon(onPressed: () async {
+              final p = await showDatePicker(context: context, initialDate: DateTime.tryParse(_date) ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (p != null) setState(() => _date = ymd(p));
+            }, icon: const Icon(Icons.calendar_today_outlined, size: 15), label: Text(fmtDateShort(context, _date)))),
+            const SizedBox(width: 8),
+            Expanded(child: ElevatedButton.icon(onPressed: () => _openForm(), icon: const Icon(Icons.add, size: 17), label: Text(context.t('activity.add'), overflow: TextOverflow.ellipsis))),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('activity.total_activities'), value: '${_entries.length}'),
+          parityStat(context, label: context.t('activity.total_duration'), value: '$totalDuration ${context.t('activity.minutes_abbr')}'),
+          parityStat(context, label: context.t('activity.total_calories'), value: '$totalCalories ${context.t('activity.calories_abbr')}'),
+          parityStat(context, label: context.t('activity.avg_duration'), value: '$avgDuration ${context.t('activity.minutes_abbr')}'),
+        ]),
+        const SizedBox(height: 14),
         Row(
           children: [
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('activity.total_duration'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text('$totalDuration ${context.t('common.min')}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('activity.total_calories'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text('$totalCalories ${context.t('activity.calories_abbr')}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
+            ChoiceChip(label: Text(context.t('activity.list_view')), selected: _view == 'list', onSelected: (_) => setState(() => _view = 'list')),
+            const SizedBox(width: 8),
+            ChoiceChip(label: Text(context.t('activity.weekly')), selected: _view == 'chart', onSelected: (_) => setState(() => _view = 'chart')),
           ],
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('activity.add'))),
-        ),
-        const SizedBox(height: 22),
-        Text(context.t('activity.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
         const SizedBox(height: 10),
-        if (_entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('common.no_data'), style: TextStyle(color: c.textMuted))),
+        if (_view == 'chart')
+          OmniCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.t('activity.weekly'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final d in days)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text('${weekly[d]}', style: TextStyle(fontSize: 9.5, color: c.textTertiary)),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: 60 * ((weekly[d] ?? 0) / maxWeekly).clamp(0.04, 1.0),
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              decoration: BoxDecoration(color: c.brand.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(5)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(d.substring(8, 10), style: TextStyle(fontSize: 10, color: c.textTertiary)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           )
+        else if (_entries.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('activity.no_entries'), style: TextStyle(color: c.textMuted))))
         else
           Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('${context.t('activity.history')} (${_entries.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+              const SizedBox(height: 8),
               for (final e in _entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${e.durationMin} ${context.t('common.min')} · ${context.t('activity.${e.intensity}')}${e.calories != null ? ' · ${e.calories} ${context.t('activity.calories_abbr')}' : ''}',
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(DateFormat('MMM d, HH:mm').format(e.time), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                            ],
-                          ),
-                        ),
-                        IconButton(icon: Icon(Icons.close, size: 17, color: c.textMuted), onPressed: () => _delete(e.id)),
-                      ],
-                    ),
-                  ),
+                parityLogRow(
+                  context,
+                  title: '${context.t('activity.${e['type'] ?? 'other'}')} · ${_n(e['duration'])} ${context.t('activity.minutes_abbr')} · ${context.t('activity.${e['intensity'] == 'low' ? 'light' : (e['intensity'] == 'high' ? 'intense' : 'moderate')}')}',
+                  subtitle: '${fmtDateShort(context, (e['date'] ?? '').toString())} · ${_n(e['calories'])} ${context.t('activity.calories_abbr')}${e['steps'] != null ? ' · ${e['steps']} ${context.t('activity.steps_label')}' : ''}${e['distance'] != null ? ' · ${e['distance']} ${context.t('activity.km')}' : ''}${e['heartRate'] != null ? ' · ${e['heartRate']} ${context.t('activity.heart_rate_abbr')}' : ''}${e['bloodSugarBefore'] != null || e['bloodSugarAfter'] != null ? '\n${context.t('activity.blood_sugar_before')}: ${e['bloodSugarBefore'] ?? '-'} · ${context.t('activity.blood_sugar_after')}: ${e['bloodSugarAfter'] ?? '-'}' : ''}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+                  onEdit: () => _openForm(edit: e),
+                  onDelete: () => _delete(e),
                 ),
             ],
           ),
+        parityTip(context, 'activity'),
       ],
-    );
-  }
-}
-
-class _AddActivitySheet extends StatefulWidget {
-  final Future<void> Function(int duration, String intensity, int? calories) onSubmit;
-  const _AddActivitySheet({required this.onSubmit});
-
-  @override
-  State<_AddActivitySheet> createState() => _AddActivitySheetState();
-}
-
-class _AddActivitySheetState extends State<_AddActivitySheet> {
-  final _durationController = TextEditingController();
-  final _caloriesController = TextEditingController();
-  String _intensity = 'moderate';
-
-  @override
-  void dispose() {
-    _durationController.dispose();
-    _caloriesController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
-            const SizedBox(height: 18),
-            Text(context.t('activity.add'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _durationController,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: '${context.t('activity.duration')} (${context.t('common.min')})'),
-            ),
-            const SizedBox(height: 14),
-            Text(context.t('activity.intensity'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final level in _kIntensities)
-                  ChoiceChip(
-                    label: Text(context.t('activity.$level')),
-                    selected: _intensity == level,
-                    onSelected: (_) => setState(() => _intensity = level),
-                    selectedColor: c.brand,
-                    labelStyle: TextStyle(color: _intensity == level ? c.brandInk : c.textSecondary, fontWeight: FontWeight.w600, fontSize: 12.5),
-                    backgroundColor: c.bgTertiary,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _caloriesController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: '${context.t('activity.calories')} (${context.t('activity.calories_abbr')})'),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () async {
-                  final duration = int.tryParse(_durationController.text.trim());
-                  if (duration == null) return;
-                  final calories = int.tryParse(_caloriesController.text.trim());
-                  await widget.onSubmit(duration, _intensity, calories);
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: Text(context.t('activity.save')),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

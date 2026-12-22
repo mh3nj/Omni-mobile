@@ -1,46 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_sleep';
-
-class _SleepEntry {
-  final String id;
-  final DateTime bedtime;
-  final DateTime waketime;
-  final int quality; // 1-5
-  final String notes;
-
-  _SleepEntry({required this.id, required this.bedtime, required this.waketime, required this.quality, this.notes = ''});
-
-  Duration get duration => waketime.difference(bedtime);
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'bedtime': bedtime.toIso8601String(),
-        'waketime': waketime.toIso8601String(),
-        'quality': quality,
-        'notes': notes,
-      };
-
-  factory _SleepEntry.fromJson(Map<String, dynamic> j) => _SleepEntry(
-        id: j['id'] as String,
-        bedtime: DateTime.parse(j['bedtime'] as String),
-        waketime: DateTime.parse(j['waketime'] as String),
-        quality: (j['quality'] as num).toInt(),
-        notes: (j['notes'] as String?) ?? '',
-      );
-}
-
-String _fmtDuration(Duration d) {
-  final h = d.inHours;
-  final m = d.inMinutes % 60;
-  return '${h}h ${m}m';
-}
+const _kStore = 'omni_sleep';
 
 class SleepTrackerScreen extends StatefulWidget {
   const SleepTrackerScreen({super.key});
@@ -50,8 +17,9 @@ class SleepTrackerScreen extends StatefulWidget {
 }
 
 class _SleepTrackerScreenState extends State<SleepTrackerScreen> {
-  List<_SleepEntry> _entries = [];
+  List<Map<String, dynamic>> _entries = [];
   bool _loaded = false;
+  String _date = todayYmd();
 
   @override
   void initState() {
@@ -61,267 +29,165 @@ class _SleepTrackerScreenState extends State<SleepTrackerScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _entries = raw.map(_SleepEntry.fromJson).toList()..sort((a, b) => b.bedtime.compareTo(a.bedtime));
-      _loaded = true;
-    });
+    final raw = readList(_kStore);
+    raw.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    if (mounted) setState(() { _entries = raw; _loaded = true; });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _entries.map((e) => e.toJson()).toList());
+  Future<void> _persist() => writeList(_kStore, _entries);
 
-  Future<void> _add(DateTime bed, DateTime wake, int quality) async {
+  double _calcDuration(String bed, String wake) {
+    final b = bed.split(':');
+    final w = wake.split(':');
+    final bh = int.tryParse(b.isNotEmpty ? b[0] : '') ?? 0;
+    final bm = int.tryParse(b.length > 1 ? b[1] : '') ?? 0;
+    final wh = int.tryParse(w.isNotEmpty ? w[0] : '') ?? 0;
+    final wm = int.tryParse(w.length > 1 ? w[1] : '') ?? 0;
+    var mins = wh * 60 + wm - (bh * 60 + bm);
+    if (mins < 0) mins += 24 * 60;
+    return (mins / 60 * 10).round() / 10;
+  }
+
+  List<FieldDef> _fields() => [
+        const FieldDef('date', FieldKind.date, labelKey: 'glucose.date_time'),
+        const FieldDef('bedtime', FieldKind.time, labelKey: 'sleep.bedtime'),
+        const FieldDef('wakeTime', FieldKind.time, labelKey: 'sleep.waketime'),
+        const FieldDef('quality', FieldKind.slider, labelKey: 'sleep.quality', min: 1, max: 5, divisions: 4),
+        const FieldDef('deepSleep', FieldKind.integer, labelKey: 'sleep.deep_sleep'),
+        const FieldDef('wakeups', FieldKind.integer, labelKey: 'sleep.wakeups'),
+        const FieldDef('notes', FieldKind.text, labelKey: 'sleep.notes'),
+      ];
+
+  Map<String, dynamic> _defaults() => {
+        'date': _date,
+        'bedtime': '23:00',
+        'wakeTime': '07:00',
+        'quality': 3,
+        'deepSleep': null,
+        'wakeups': null,
+        'notes': '',
+      };
+
+  Future<void> _openForm({Map<String, dynamic>? edit}) async {
+    Map<String, dynamic>? existing = edit;
+    if (existing == null) {
+      for (final e in _entries) {
+        if (e['date'] == _date) { existing = e; break; }
+      }
+    }
+    final initial = {..._defaults(), if (existing != null) ...existing};
+    final res = await showParityForm(context, titleKey: existing != null ? 'sleep.edit' : 'sleep.add', fields: _fields(), initial: initial, saveKey: 'sleep.save');
+    if (res == null) return;
+    final bed = res['bedtime']?.toString() ?? '23:00';
+    final wake = res['wakeTime']?.toString() ?? '07:00';
+    final entry = <String, dynamic>{
+      'id': existing?['id'] ?? newId(),
+      'date': res['date'] ?? _date,
+      'bedtime': bed,
+      'wakeTime': wake,
+      'duration': (res['bedtime'] == null && res['wakeTime'] == null && existing != null && existing['duration'] != null) ? existing['duration'] : _calcDuration(bed, wake),
+      'quality': res['quality'] ?? 3,
+      if (res['deepSleep'] != null) 'deepSleep': res['deepSleep'],
+      if (res['wakeups'] != null) 'wakeups': res['wakeups'],
+      if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
+      if (existing?['snoringRecording'] != null) 'snoringRecording': existing!['snoringRecording'],
+    };
     setState(() {
-      _entries.insert(0, _SleepEntry(id: DateTime.now().microsecondsSinceEpoch.toString(), bedtime: bed, waketime: wake, quality: quality));
+      _entries.removeWhere((e) => e['id'] == entry['id'] || e['date'] == entry['date']);
+      _entries.insert(0, entry);
+      _entries.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+      _date = entry['date'].toString();
     });
     await _persist();
   }
 
-  Future<void> _delete(String id) async {
-    setState(() => _entries.removeWhere((e) => e.id == id));
+  Future<void> _delete(Map<String, dynamic> e) async {
+    if (!await confirmDelete(context, 'common.delete')) return;
+    setState(() => _entries.removeWhere((x) => x['id'] == e['id']));
     await _persist();
   }
 
-  void _openAddSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddSleepSheet(onSubmit: _add),
-    );
-  }
+  double _d(dynamic v) => (v as num?)?.toDouble() ?? 0;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
-    }
-    final avgMinutes = _entries.isEmpty ? null : _entries.map((e) => e.duration.inMinutes).reduce((a, b) => a + b) / _entries.length;
-
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final avgDuration = _entries.isEmpty ? 0.0 : _entries.fold<double>(0, (a, e) => a + _d(e['duration'])) / _entries.length;
+    final avgQuality = _entries.isEmpty ? 0.0 : _entries.fold<double>(0, (a, e) => a + _d(e['quality'])) / _entries.length;
+    final totalHours = _entries.fold<double>(0, (a, e) => a + _d(e['duration']));
+    final days = [for (var i = 6; i >= 0; i--) ymd(DateTime.now().subtract(Duration(days: i)))];
+    final weekly = {for (final d in days) d: _entries.where((e) => e['date'] == d).fold<double>(0, (a, e) => a + _d(e['duration']))};
+    final maxWeekly = weekly.values.fold<double>(0, (a, b) => a > b ? a : b).clamp(8, 1 << 30);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        parityHeader(context, titleKey: 'sleep.title', icon: Icons.bedtime_outlined),
+        const SizedBox(height: 14),
         Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.bedtime_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('sleep.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
+            Expanded(child: OutlinedButton.icon(onPressed: () async {
+              final p = await showDatePicker(context: context, initialDate: DateTime.tryParse(_date) ?? DateTime.now(), firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (p != null) setState(() => _date = ymd(p));
+            }, icon: const Icon(Icons.calendar_today_outlined, size: 15), label: Text(fmtDateShort(context, _date)))),
+            const SizedBox(width: 8),
+            Expanded(child: ElevatedButton.icon(onPressed: () => _openForm(), icon: const Icon(Icons.add, size: 17), label: Text(context.t('sleep.add'), overflow: TextOverflow.ellipsis))),
           ],
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('sleep.total_sleep'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    if (_entries.isEmpty)
-                      Text(context.t('common.no_data'), style: TextStyle(fontSize: 13, color: c.textMuted))
-                    else
-                      Text(_fmtDuration(_entries.first.duration), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('sleep.avg_sleep'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    if (avgMinutes == null)
-                      Text(context.t('common.no_data'), style: TextStyle(fontSize: 13, color: c.textMuted))
-                    else
-                      Text(_fmtDuration(Duration(minutes: avgMinutes.round())), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('sleep.add'))),
-        ),
-        const SizedBox(height: 22),
-        Text(context.t('sleep.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        if (_entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('sleep.no_entries'), style: TextStyle(color: c.textMuted))),
-          )
-        else
-          Column(
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('sleep.avg_sleep'), value: '${avgDuration.toStringAsFixed(1)} ${context.t('common.hours')}'),
+          parityStat(context, label: context.t('sleep.avg_quality'), value: '${avgQuality.toStringAsFixed(1)} / 5'),
+          parityStat(context, label: context.t('sleep.total_sleep'), value: '${totalHours.toStringAsFixed(1)} ${context.t('common.hours')}'),
+          parityStat(context, label: context.t('sleep.target'), value: '7-9 ${context.t('common.hours')}'),
+        ]),
+        const SizedBox(height: 14),
+        OmniCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final e in _entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(_fmtDuration(e.duration), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-                                  const SizedBox(width: 8),
-                                  Row(children: List.generate(5, (i) => Icon(i < e.quality ? Icons.star : Icons.star_border, size: 12, color: c.brand))),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${DateFormat('MMM d, HH:mm').format(e.bedtime)} → ${DateFormat('HH:mm').format(e.waketime)}',
-                                style: TextStyle(fontSize: 11.5, color: c.textTertiary),
-                              ),
-                            ],
+              Text(context.t('sleep.weekly'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: c.textPrimary)),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final d in days)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text('${(weekly[d] ?? 0) > 0 ? (weekly[d] ?? 0).toStringAsFixed(1) : ''}', style: TextStyle(fontSize: 9.5, color: c.textTertiary)),
+                          const SizedBox(height: 4),
+                          Container(
+                            height: 56 * (((weekly[d] ?? 0) / maxWeekly).clamp(0.04, 1.0)),
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(color: c.brand.withValues(alpha: d == todayYmd() ? 1 : 0.45), borderRadius: BorderRadius.circular(5)),
                           ),
-                        ),
-                        IconButton(icon: Icon(Icons.close, size: 17, color: c.textMuted), onPressed: () => _delete(e.id)),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(d.substring(8, 10), style: TextStyle(fontSize: 10, color: c.textTertiary)),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             ],
           ),
+        ),
+        const SizedBox(height: 14),
+        Text('${context.t('sleep.history')} (${_entries.length} ${context.t('status.entries')})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 8),
+        if (_entries.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Center(child: Text(context.t('common.no_entries'), style: TextStyle(color: c.textMuted))))
+        else
+          for (final e in _entries)
+            parityLogRow(
+              context,
+              title: '${fmtDateShort(context, (e['date'] ?? '').toString())} · ${_d(e['duration']).toStringAsFixed(1)} ${context.t('common.hours_abbr')} · ${e['quality'] ?? '-'}/5',
+              subtitle: '${context.t('sleep.bedtime')} ${e['bedtime'] ?? '--:--'} → ${context.t('sleep.waketime')} ${e['wakeTime'] ?? '--:--'}${e['deepSleep'] != null ? ' · ${context.t('sleep.deep_sleep')}: ${e['deepSleep']}' : ''}${e['wakeups'] != null ? ' · ${context.t('sleep.wakeups')}: ${e['wakeups']}' : ''}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+              onEdit: () => _openForm(edit: e),
+              onDelete: () => _delete(e),
+            ),
+        parityTip(context, 'sleep'),
       ],
-    );
-  }
-}
-
-class _AddSleepSheet extends StatefulWidget {
-  final Future<void> Function(DateTime bed, DateTime wake, int quality) onSubmit;
-  const _AddSleepSheet({required this.onSubmit});
-
-  @override
-  State<_AddSleepSheet> createState() => _AddSleepSheetState();
-}
-
-class _AddSleepSheetState extends State<_AddSleepSheet> {
-  TimeOfDay _bedtime = const TimeOfDay(hour: 23, minute: 0);
-  TimeOfDay _waketime = const TimeOfDay(hour: 7, minute: 0);
-  int _quality = 4;
-
-  DateTime _combine(TimeOfDay t, {bool previousDay = false}) {
-    final now = DateTime.now();
-    final base = previousDay ? now.subtract(const Duration(days: 1)) : now;
-    return DateTime(base.year, base.month, base.day, t.hour, t.minute);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
-            const SizedBox(height: 18),
-            Text(context.t('sleep.add'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _TimePickerField(
-                    label: context.t('sleep.bedtime'),
-                    time: _bedtime,
-                    onTap: () async {
-                      final picked = await showTimePicker(context: context, initialTime: _bedtime);
-                      if (picked != null) setState(() => _bedtime = picked);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _TimePickerField(
-                    label: context.t('sleep.waketime'),
-                    time: _waketime,
-                    onTap: () async {
-                      final picked = await showTimePicker(context: context, initialTime: _waketime);
-                      if (picked != null) setState(() => _waketime = picked);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(context.t('sleep.quality'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textSecondary)),
-            const SizedBox(height: 8),
-            Row(
-              children: List.generate(5, (i) {
-                final filled = i < _quality;
-                return GestureDetector(
-                  onTap: () => setState(() => _quality = i + 1),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(filled ? Icons.star : Icons.star_border, color: c.brand, size: 28),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () async {
-                  final bed = _combine(_bedtime, previousDay: true);
-                  final wake = _combine(_waketime);
-                  await widget.onSubmit(bed, wake, _quality);
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: Text(context.t('sleep.save')),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TimePickerField extends StatelessWidget {
-  final String label;
-  final TimeOfDay time;
-  final VoidCallback onTap;
-  const _TimePickerField({required this.label, required this.time, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(border: Border.all(color: c.borderMedium), borderRadius: BorderRadius.circular(12)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 11, color: c.textTertiary)),
-            const SizedBox(height: 2),
-            Text(time.format(context), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.textPrimary)),
-          ],
-        ),
-      ),
     );
   }
 }

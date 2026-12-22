@@ -8,6 +8,7 @@ import '../ai/ai_chat_screen.dart';
 import '../trackers/notification_center_screen.dart';
 import '../trackers/placeholder_tracker_screen.dart';
 import '../trackers/smart_alerts_screen.dart';
+import '../trackers/sync_vault_center_screen.dart';
 import '../trackers/voice_log_screen.dart';
 
 class ExtraHubScreen extends StatelessWidget {
@@ -120,6 +121,7 @@ class ExtraHubScreen extends StatelessWidget {
                         'alerts' => const SmartAlertsScreen(),
                         'notifications' => const NotificationCenterScreen(),
                         'reminders' => const NotificationCenterScreen(),
+                        'syncvault' => const SyncVaultCenterScreen(),
                         _ => PlaceholderTrackerScreen(titleKey: tool.labelKey, icon: tool.icon),
                       },
                     ),

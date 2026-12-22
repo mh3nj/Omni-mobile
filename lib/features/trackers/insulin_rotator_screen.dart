@@ -1,27 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/omni_card.dart';
+import 'parity_kit.dart';
+import 'liver_tracker_screen.dart' show OmniGrid;
 
-const _kStoreKey = 'omni_insulin';
-
-const _kSites = [
-  'abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right',
-];
-
-class _Injection {
-  final String id;
-  final String site;
-  final DateTime time;
-  _Injection({required this.id, required this.site, required this.time});
-
-  Map<String, dynamic> toJson() => {'id': id, 'site': site, 'time': time.toIso8601String()};
-  factory _Injection.fromJson(Map<String, dynamic> j) =>
-      _Injection(id: j['id'] as String, site: j['site'] as String, time: DateTime.parse(j['time'] as String));
-}
+const _kStore = 'omni_insulin_sites';
 
 class InsulinRotatorScreen extends StatefulWidget {
   const InsulinRotatorScreen({super.key});
@@ -31,8 +16,17 @@ class InsulinRotatorScreen extends StatefulWidget {
 }
 
 class _InsulinRotatorScreenState extends State<InsulinRotatorScreen> {
-  List<_Injection> _injections = [];
+  List<Map<String, dynamic>> _sites = [];
   bool _loaded = false;
+
+  static const _siteDefs = [
+    ['abdomen_left', 'abdomen', 'left'],
+    ['abdomen_right', 'abdomen', 'right'],
+    ['arm_left', 'arm', 'left'],
+    ['arm_right', 'arm', 'right'],
+    ['thigh_left', 'thigh', 'left'],
+    ['thigh_right', 'thigh', 'right'],
+  ];
 
   @override
   void initState() {
@@ -42,152 +36,106 @@ class _InsulinRotatorScreenState extends State<InsulinRotatorScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final raw = LocalStore.instance.getList(_kStoreKey);
-    setState(() {
-      _injections = raw.map(_Injection.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
-      _loaded = true;
-    });
-  }
-
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _injections.map((i) => i.toJson()).toList());
-
-  Future<void> _logInjection(String site) async {
-    setState(() {
-      _injections.insert(0, _Injection(id: DateTime.now().microsecondsSinceEpoch.toString(), site: site, time: DateTime.now()));
-    });
-    await _persist();
-  }
-
-  Future<void> _delete(String id) async {
-    setState(() => _injections.removeWhere((i) => i.id == id));
-    await _persist();
-  }
-
-  DateTime? _lastUsed(String site) {
-    final matches = _injections.where((i) => i.site == site);
-    return matches.isEmpty ? null : matches.first.time;
-  }
-
-  /// The recommended next site is whichever has gone longest without
-  /// use (or hasn't been used at all) — simple rotation logic that
-  /// keeps injections spread out, same intent as the web version.
-  String get _recommendedSite {
-    String? best;
-    DateTime? bestTime;
-    for (final site in _kSites) {
-      final last = _lastUsed(site);
-      if (last == null) return site; // never used — always highest priority
-      if (bestTime == null || last.isBefore(bestTime)) {
-        best = site;
-        bestTime = last;
-      }
+    final raw = readList(_kStore);
+    final merged = <Map<String, dynamic>>[];
+    for (final def in _siteDefs) {
+      final id = def[0];
+      final existing = raw.where((e) => e['id'] == id).cast<Map<String, dynamic>?>().firstWhere((e) => true, orElse: () => null);
+      merged.add(existing ?? {'id': id, 'name': id, 'area': def[1], 'side': def[2], 'lastUsed': null, 'usageCount': 0});
     }
-    return best ?? _kSites.first;
+    if (mounted) setState(() { _sites = merged; _loaded = true; });
   }
 
-  int _countToday(String site) {
-    final now = DateTime.now();
-    return _injections.where((i) => i.site == site && i.time.year == now.year && i.time.month == now.month && i.time.day == now.day).length;
+  Future<void> _persist() => writeList(_kStore, _sites);
+
+  DateTime? _parse(dynamic v) => v == null ? null : DateTime.tryParse(v.toString());
+
+  Map<String, dynamic>? get _recommended {
+    if (_sites.isEmpty) return null;
+    final sorted = [..._sites]..sort((a, b) {
+        final da = _parse(a['lastUsed']);
+        final db = _parse(b['lastUsed']);
+        if (da == null && db == null) return ((a['usageCount'] as num?)?.toInt() ?? 0).compareTo((b['usageCount'] as num?)?.toInt() ?? 0);
+        if (da == null) return -1;
+        if (db == null) return 1;
+        final c = da.compareTo(db);
+        return c != 0 ? c : ((a['usageCount'] as num?)?.toInt() ?? 0).compareTo((b['usageCount'] as num?)?.toInt() ?? 0);
+      });
+    return sorted.first;
+  }
+
+  Future<void> _logInjection() async {
+    final rec = _recommended;
+    final res = await showParityForm(
+      context,
+      titleKey: 'insulin.log_injection',
+      fields: [
+        FieldDef('site', FieldKind.choice, labelKey: 'insulin.injection_sites', options: [
+          for (final s in _sites) FieldOption((s['id'] ?? '').toString(), 'insulin.${(s['id'] ?? '').toString()}'),
+        ]),
+      ],
+      initial: {'site': rec?['id'] ?? 'abdomen_left'},
+      saveKey: 'insulin.save',
+    );
+    if (res == null) return;
+    final id = (res['site'] ?? '').toString();
+    setState(() {
+      final i = _sites.indexWhere((s) => s['id'] == id);
+      if (i >= 0) {
+        _sites[i] = {
+          ..._sites[i],
+          'lastUsed': DateTime.now().toIso8601String(),
+          'usageCount': ((_sites[i]['usageCount'] as num?)?.toInt() ?? 0) + 1,
+        };
+      }
+    });
+    await _persist();
+  }
+
+  String _lastUsedLabel(BuildContext context, Map<String, dynamic> s) {
+    final d = _parse(s['lastUsed']);
+    if (d == null) return context.t('insulin.never_used');
+    final days = DateTime.now().difference(d).inDays;
+    if (days <= 0) return context.t('insulin.today');
+    return '$days ${context.t('insulin.days_ago')}';
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (!_loaded) {
-      return Scaffold(
-        backgroundColor: c.bgPrimary,
-        appBar: AppBar(title: Text(context.t('insulin.title'))),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    final recommended = _recommendedSite;
-
-    return Scaffold(
-      backgroundColor: c.bgPrimary,
-      appBar: AppBar(title: Text(context.t('insulin.title'))),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: c.brandGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(context.t('insulin.recommended').toUpperCase(), style: TextStyle(color: c.brandInk.withOpacity(0.85), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-                  const SizedBox(height: 6),
-                  Text(context.t('insulin.$recommended'), style: TextStyle(color: c.brandInk, fontSize: 22, fontWeight: FontWeight.w800)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(context.t('insulin.injection_sites'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-            const SizedBox(height: 10),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.6,
-              children: [
-                for (final site in _kSites)
-                  OmniCard(
-                    onTap: () => _logInjection(site),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(context.t('insulin.$site'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ),
-                            if (site == recommended)
-                              Container(width: 8, height: 8, decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle)),
-                          ],
-                        ),
-                        const Spacer(),
-                        Text(
-                          _lastUsed(site) == null ? context.t('insulin.never_used') : DateFormat('MMM d').format(_lastUsed(site)!),
-                          style: TextStyle(fontSize: 11, color: c.textTertiary),
-                        ),
-                        if (_countToday(site) > 0) Text('${_countToday(site)}× ${context.t('insulin.today')}', style: TextStyle(fontSize: 10.5, color: c.brand, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
+    if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
+    final rec = _recommended;
+    final totalUses = _sites.fold<int>(0, (a, s) => a + ((s['usageCount'] as num?)?.toInt() ?? 0));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        parityHeader(context, titleKey: 'insulin.title', icon: Icons.vaccines_outlined),
+        const SizedBox(height: 14),
+        OmniGrid(children: [
+          parityStat(context, label: context.t('insulin.recommended'), value: rec == null ? '—' : context.t('insulin.${rec['id']}')),
+          parityStat(context, label: context.t('insulin.last_used'), value: rec == null ? '—' : _lastUsedLabel(context, rec)),
+          parityStat(context, label: context.t('insulin.usage_stats'), value: '$totalUses ${context.t('insulin.uses')}'),
+          parityStat(context, label: context.t('insulin.injection_sites'), value: '${_sites.length}'),
+        ]),
+        const SizedBox(height: 14),
+        SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: _logInjection, icon: const Icon(Icons.add, size: 18), label: Text(context.t('insulin.record_injection')))),
+        const SizedBox(height: 14),
+        Text(context.t('insulin.injection_sites'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 8),
+        OmniGrid(children: [
+          for (final s in _sites)
+            OmniStatBox(
+              title: context.t('insulin.${s['id']}'),
+              highlight: rec != null && rec['id'] == s['id'],
+              lines: [
+                '${s['area'] == 'abdomen' ? context.t('insulin.abdomen') : (s['area'] == 'arm' ? context.t('insulin.arm') : context.t('insulin.thigh'))} · ${s['side'] == 'left' ? context.t('insulin.left') : context.t('insulin.right')}',
+                '${context.t('insulin.last_used')}: ${_lastUsedLabel(context, s)}',
+                '${context.t('insulin.uses')}: ${s['usageCount'] ?? 0}',
               ],
             ),
-            const SizedBox(height: 22),
-            Text(context.t('insulin.usage_stats'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-            const SizedBox(height: 10),
-            if (_injections.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: Text(context.t('common.no_data'), style: TextStyle(color: c.textMuted))),
-              )
-            else
-              for (final inj in _injections.take(10))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(context.t('insulin.${inj.site}'), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary))),
-                        Text(DateFormat('MMM d, HH:mm').format(inj.time), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                        IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(inj.id)),
-                      ],
-                    ),
-                  ),
-                ),
-          ],
-        ),
-      ),
+        ]),
+        parityTip(context, 'insulin'),
+      ],
     );
   }
 }

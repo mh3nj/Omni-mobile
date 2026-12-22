@@ -176,6 +176,28 @@ class AiApiError implements Exception {
   String toString() => message;
 }
 
+Future<void> testAiConnection(AiSettings settings, String provider) async {
+  final p = settings.providers[provider];
+  if (p == null) throw AiApiError('Unknown provider: $provider');
+  final local = provider == 'lmstudio' || provider == 'ollama' || provider == 'custom';
+  if (!local && p.apiKey.trim().isEmpty) {
+    throw AiApiError('API key is required', isNoKey: true);
+  }
+  if (local && (p.baseUrl == null || p.baseUrl!.trim().isEmpty)) {
+    throw AiApiError('Base URL is required');
+  }
+  final now = DateTime.now();
+  final probe = AiConversation(
+    id: 'test',
+    title: 'Connection test',
+    messages: [AiMessage(role: 'user', content: 'Reply with OK.', timestamp: now)],
+    provider: provider,
+    createdAt: now,
+    updatedAt: now,
+  );
+  await sendMessage(probe, settings);
+}
+
 Future<String> sendMessage(
   AiConversation conversation,
   AiSettings settings, {

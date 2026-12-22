@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +10,11 @@ import '../../core/storage/omni_sync_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/omni_card.dart';
+import '../ai/ai_chat_screen.dart';
+import '../ai/ai_utils.dart';
+import '../trackers/cloud_backup_screen.dart';
+import '../trackers/local_backup_screen.dart';
+import 'export_import_screen.dart';
 import 'theme_studio_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -27,6 +33,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Map<String, DateTime> _peers = {};
   String? _connectedHost;
   List<String> _conflictKeys = [];
+  String _glucoseUnit = 'mg/dL';
+  String _unitSystem = 'metric';
 
   @override
   void initState() {
@@ -38,11 +46,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadName() async {
     await LocalStore.instance.init();
     final name = LocalStore.instance.getString('omni_user_name') ?? '';
+    final glu = LocalStore.instance.getString('omni_glucose_unit') ?? 'mg/dL';
+    var unitSystem = 'metric';
+    final prefsRaw = LocalStore.instance.getString('omni_settings');
+    if (prefsRaw != null && prefsRaw.isNotEmpty) {
+      try {
+        final prefs = jsonDecode(prefsRaw);
+        if (prefs is Map && prefs['unitSystem'] == 'imperial') unitSystem = 'imperial';
+      } catch (_) {}
+    }
     if (mounted) {
       setState(() {
         _nameController.text = name;
+        _glucoseUnit = glu == 'mmol/L' ? 'mmol/L' : 'mg/dL';
+        _unitSystem = unitSystem;
       });
     }
+  }
+
+  Future<void> _setGlucoseUnit(String unit) async {
+    await LocalStore.instance.setString('omni_glucose_unit', unit);
+    if (mounted) setState(() => _glucoseUnit = unit);
+  }
+
+  Future<void> _setUnitSystem(String system) async {
+    Map<String, dynamic> prefs = {};
+    final raw = LocalStore.instance.getString('omni_settings');
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) prefs = Map<String, dynamic>.from(decoded);
+      } catch (_) {}
+    }
+    prefs['unitSystem'] = system;
+    await LocalStore.instance.setString('omni_settings', jsonEncode(prefs));
+    if (mounted) setState(() => _unitSystem = system);
+  }
+
+  void _pushWrapped(Widget child) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (ctx) => Scaffold(
+        backgroundColor: ctx.colors.bgPrimary,
+        appBar: AppBar(title: const Text('Omni')),
+        body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: child),
+      ),
+    ));
+  }
+
+  Future<void> _openAiSettings() async {
+    final settings = await loadSettings();
+    if (!mounted) return;
+    final result = await Navigator.of(context).push<AiSettings>(
+      MaterialPageRoute(builder: (_) => AiSettingsScreen(settings: settings)),
+    );
+    if (result is AiSettings) await saveSettings(result);
   }
 
   Future<void> _saveName() async {
@@ -374,6 +431,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          Text(context.t('sync.preferences_title'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textSecondary)),
+          const SizedBox(height: 10),
+          OmniCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.t('sync.glucose_unit'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final u in const ['mg/dL', 'mmol/L'])
+                      ChoiceChip(
+                        label: Text(u, style: const TextStyle(fontSize: 12)),
+                        selected: _glucoseUnit == u,
+                        selectedColor: c.brand,
+                        labelStyle: TextStyle(color: _glucoseUnit == u ? c.brandInk : c.textSecondary),
+                        backgroundColor: c.bgTertiary,
+                        onSelected: (_) => _setGlucoseUnit(u),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(context.t('sync.unit_system'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final u in const ['metric', 'imperial'])
+                      ChoiceChip(
+                        label: Text(u == 'metric' ? 'kg / ml' : 'lbs / oz', style: const TextStyle(fontSize: 12)),
+                        selected: _unitSystem == u,
+                        selectedColor: c.brand,
+                        labelStyle: TextStyle(color: _unitSystem == u ? c.brandInk : c.textSecondary),
+                        backgroundColor: c.bgTertiary,
+                        onSelected: (_) => _setUnitSystem(u),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          Text(context.t('settings.export_data'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textSecondary)),
+          const SizedBox(height: 10),
+          OmniCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(Icons.import_export, color: c.brand),
+                  title: Text(context.t('settings.export_data'), style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(context.t('export_formats.title'), style: TextStyle(fontSize: 11, color: c.textMuted)),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExportImportScreen())),
+                ),
+                Divider(height: 1, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.inventory_2_outlined, color: c.brand),
+                  title: Text(context.t('backup.local_title'), style: const TextStyle(fontSize: 13.5)),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: () => _pushWrapped(const LocalBackupScreen()),
+                ),
+                Divider(height: 1, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.cloud_outlined, color: c.brand),
+                  title: Text(context.t('cloud.title'), style: const TextStyle(fontSize: 13.5)),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: () => _pushWrapped(const CloudBackupScreen()),
+                ),
+                Divider(height: 1, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.smart_toy_outlined, color: c.brand),
+                  title: Text(context.t('ai.settings.title'), style: const TextStyle(fontSize: 13.5)),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: _openAiSettings,
+                ),
               ],
             ),
           ),

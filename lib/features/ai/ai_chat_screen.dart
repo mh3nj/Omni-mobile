@@ -503,14 +503,23 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   late final TextEditingController _apiKey;
   late final TextEditingController _baseUrl;
   late final TextEditingController _model;
+  late final TextEditingController _maxTokens;
+  double _temperature = 0.7;
+  String _defaultProvider = 'openai';
+  bool _testing = false;
+  bool? _testOk;
 
   @override
   void initState() {
     super.initState();
     _settings = widget.settings;
+    _activeProvider = _settings.defaultProvider;
+    _defaultProvider = _settings.defaultProvider;
     _apiKey = TextEditingController();
     _baseUrl = TextEditingController();
     _model = TextEditingController();
+    _maxTokens = TextEditingController(text: '${_settings.maxTokens}');
+    _temperature = _settings.temperature;
     _bind(_activeProvider);
   }
 
@@ -526,18 +535,52 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     _apiKey.dispose();
     _baseUrl.dispose();
     _model.dispose();
+    _maxTokens.dispose();
     super.dispose();
   }
 
-  void _save() {
+  AiSettings _draftSettings() {
     final p = AiProviderSettings(
       apiKey: _apiKey.text.trim(),
       baseUrl: _baseUrl.text.trim().isEmpty ? null : _baseUrl.text.trim(),
       model: _model.text.trim().isEmpty ? null : _model.text.trim(),
     );
+    final copy = AiSettings.fromJson(_settings.toJson());
+    copy.providers[_activeProvider] = p;
+    copy.defaultProvider = _defaultProvider;
+    copy.maxTokens = (int.tryParse(_maxTokens.text.trim()) ?? 1000).clamp(1, 100000);
+    copy.temperature = _temperature;
+    return copy;
+  }
+
+  Future<void> _testConnection() async {
     setState(() {
-      _settings.providers[_activeProvider] = p;
-      _settings.defaultProvider = _activeProvider;
+      _testing = true;
+      _testOk = null;
+    });
+    try {
+      await testAiConnection(_draftSettings(), _activeProvider);
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('ai.connected'))));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.t('ai.errors.unknown')}: $e')));
+    }
+  }
+
+  void _save() {
+    final draft = _draftSettings();
+    setState(() {
+      _settings = draft;
+      _settings.defaultProvider = _defaultProvider;
     });
     Navigator.of(context).pop(_settings);
   }
@@ -597,6 +640,68 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
               hintText: context.t('ai.settings.model_placeholder'),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
+          ),
+          const SizedBox(height: 18),
+          Text(context.t('ai.settings.default_provider'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final p in kProviderKeys)
+                ChoiceChip(
+                  label: Text(context.t('ai.providers.$p'), style: const TextStyle(fontSize: 11.5)),
+                  selected: _defaultProvider == p,
+                  onSelected: (_) => setState(() => _defaultProvider = p),
+                  selectedColor: c.brand,
+                  labelStyle: TextStyle(color: _defaultProvider == p ? c.brandInk : c.textSecondary),
+                  backgroundColor: c.bgTertiary,
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _maxTokens,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: context.t('ai.settings.max_tokens'),
+              helperText: context.t('ai.settings.max_tokens_hint'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: Text(context.t('ai.settings.temperature'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary))),
+              Text(_temperature.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: c.brand)),
+            ],
+          ),
+          Slider(
+            value: _temperature.clamp(0.0, 2.0),
+            min: 0,
+            max: 2,
+            divisions: 20,
+            label: _temperature.toStringAsFixed(2),
+            activeColor: c.brand,
+            onChanged: (v) => setState(() => _temperature = v),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _testing ? null : _testConnection,
+                  icon: _testing
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(_testOk == true ? Icons.check_circle : Icons.wifi_tethering, size: 16, color: _testOk == true ? c.statusGood : c.brand),
+                  label: Text(_testing ? context.t('ai.testing') : context.t('ai.test_connection')),
+                ),
+              ),
+              if (_testOk != null) ...[
+                const SizedBox(width: 10),
+                Icon(_testOk! ? Icons.check_circle : Icons.error_outline, size: 20, color: _testOk! ? c.statusGood : c.statusBad),
+              ],
+            ],
           ),
           const SizedBox(height: 24),
           SizedBox(
