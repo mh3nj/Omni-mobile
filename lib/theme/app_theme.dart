@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
+import 'mh3nj_themes.dart';
 
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData light() => build(OmniColors(Brightness.light));
+  static ThemeData dark() => build(OmniColors(Brightness.dark));
+  static ThemeData fromTheme(Mh3njTheme theme) => build(OmniColors.fromTheme(theme));
 
-  static ThemeData _build(Brightness brightness) {
-    final c = OmniColors(brightness);
+  static ThemeData build(OmniColors c) {
+    final brightness = c.brightness;
     final headingFont = GoogleFonts.poppinsTextTheme();
     final bodyFont = GoogleFonts.interTextTheme();
 
@@ -33,6 +35,7 @@ class AppTheme {
       scaffoldBackgroundColor: c.bgPrimary,
       canvasColor: c.bgPrimary,
       fontFamily: bodyFont.bodyMedium?.fontFamily,
+      extensions: [c],
       textTheme: bodyFont.copyWith(
         displayLarge: headingFont.displayLarge?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w700),
         displayMedium: headingFont.displayMedium?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w700),
@@ -48,8 +51,9 @@ class AppTheme {
         labelLarge: bodyFont.labelLarge?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: c.bgPrimary.withOpacity(0.85),
+        backgroundColor: c.bgPrimary.withValues(alpha: 0.9),
         elevation: 0,
+        scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         foregroundColor: c.textPrimary,
         titleTextStyle: headingFont.titleLarge?.copyWith(
@@ -121,6 +125,12 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: c.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: c.isDark ? c.surface : const Color(0xFF17171A),
+        contentTextStyle: TextStyle(color: c.isDark ? c.textPrimary : Colors.white, fontSize: 13),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       splashFactory: InkRipple.splashFactory,
     );

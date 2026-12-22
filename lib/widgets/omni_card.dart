@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// The one reusable surface used everywhere a "chip", list row, or
-/// small panel is needed — mirrors the web app's `.bodymap-chip` /
-/// card conventions (neutral surface, subtle border, soft shadow,
-/// slight lift on hover/press) so every screen reads consistently.
-class OmniCard extends StatelessWidget {
+/// Elevated card surface with animated press scale micro-interaction,
+/// subtle border gradients, and soft elevation shadows.
+class OmniCard extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final BorderRadius? borderRadius;
+  final Color? color;
+  final Border? border;
 
   const OmniCard({
     super.key,
@@ -18,30 +18,54 @@ class OmniCard extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(16),
     this.borderRadius,
+    this.color,
+    this.border,
   });
+
+  @override
+  State<OmniCard> createState() => _OmniCardState();
+}
+
+class _OmniCardState extends State<OmniCard> {
+  bool _isPressed = false;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = borderRadius ?? BorderRadius.circular(14);
-    final content = Container(
-      padding: padding,
+    final radius = widget.borderRadius ?? BorderRadius.circular(16);
+    final cardColor = widget.color ?? c.surface;
+
+    final content = AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
+      padding: widget.padding,
       decoration: BoxDecoration(
-        color: c.surface,
+        color: cardColor,
         borderRadius: radius,
-        border: Border.all(color: c.border, width: 1),
+        border: widget.border ?? Border.all(color: c.border.withValues(alpha: 0.8), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.25 : 0.04),
+            blurRadius: _isPressed ? 4 : 12,
+            offset: Offset(0, _isPressed ? 2 : 4),
+          ),
+        ],
       ),
-      child: child,
+      child: widget.child,
     );
 
-    if (onTap == null) return content;
+    if (widget.onTap == null) return content;
 
-    return Material(
-      color: Colors.transparent,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTap: widget.onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
         child: content,
       ),
     );

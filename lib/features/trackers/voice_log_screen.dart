@@ -73,7 +73,7 @@ class _VoiceLogScreenState extends State<VoiceLogScreen> {
 
   Future<void> _startRecording() async {
     try {
-      final result = await _channel.invokeMethod('startRecording');
+      await _channel.invokeMethod('startRecording');
       setState(() {
         _isRecording = true;
         _isPaused = false;
@@ -219,8 +219,11 @@ class _VoiceLogScreenState extends State<VoiceLogScreen> {
               child: GestureDetector(
                 onTap: () {
                   if (_isRecording) {
-                    if (_isPaused) _resumeRecording();
-                    else _pauseRecording();
+                    if (_isPaused) {
+                      _resumeRecording();
+                    } else {
+                      _pauseRecording();
+                    }
                   } else {
                     _startRecording();
                   }
@@ -238,7 +241,7 @@ class _VoiceLogScreenState extends State<VoiceLogScreen> {
                         color: (_isRecording
                                 ? (_isPaused ? Colors.orange : Colors.red)
                                 : c.brand)
-                            .withOpacity(0.3),
+                            .withValues(alpha: 0.3),
                         blurRadius: 20,
                         spreadRadius: 5,
                       ),

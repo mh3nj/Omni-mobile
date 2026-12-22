@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
+import '../../core/services/intelligence_engine.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
@@ -36,7 +37,7 @@ class _LabResult {
         'unit': unit,
         'normalMin': normalMin,
         'normalMax': normalMax,
-        'date': date.toIso8601String(),
+        'date': DateFormat('yyyy-MM-dd').format(date),
         'notes': notes,
       };
 
@@ -45,21 +46,12 @@ class _LabResult {
         testName: j['testName'] as String,
         value: (j['value'] as num).toDouble(),
         unit: (j['unit'] as String?) ?? '',
-        normalMin: j['normalMin'] == null ? null : (j['normalMin'] as num).toDouble(),
-        normalMax: j['normalMax'] == null ? null : (j['normalMax'] as num).toDouble(),
+        normalMin: (j['normalRangeMin'] ?? j['normalMin']) == null ? null : ((j['normalRangeMin'] ?? j['normalMin']) as num).toDouble(),
+        normalMax: (j['normalRangeMax'] ?? j['normalMax']) == null ? null : ((j['normalRangeMax'] ?? j['normalMax']) as num).toDouble(),
         date: DateTime.parse(j['date'] as String),
         notes: (j['notes'] as String?) ?? '',
       );
-
-  _LabStatus get status {
-    if (normalMin != null && value < normalMin!) return _LabStatus.low;
-    if (normalMax != null && value > normalMax!) return _LabStatus.high;
-    if (normalMin != null || normalMax != null) return _LabStatus.normal;
-    return _LabStatus.recorded;
-  }
 }
-
-enum _LabStatus { low, normal, high, recorded }
 
 class LabResultsScreen extends StatefulWidget {
   const LabResultsScreen({super.key});
@@ -101,18 +93,6 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
     await _persist();
   }
 
-  Color _statusColor(_LabStatus s, OmniColors c) {
-    switch (s) {
-      case _LabStatus.low:
-      case _LabStatus.high:
-        return c.statusWarn;
-      case _LabStatus.normal:
-        return c.statusGood;
-      case _LabStatus.recorded:
-        return c.textMuted;
-    }
-  }
-
   void _openAddSheet() {
     showModalBottomSheet(
       context: context,
@@ -133,6 +113,9 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
       );
     }
 
+    final rawJson = _results.map((r) => r.toJson()).toList();
+    final driftMarkers = IntelligenceEngine.analyzeLabDrift(rawJson);
+
     return Scaffold(
       backgroundColor: c.bgPrimary,
       appBar: AppBar(title: Text(context.t('lab.title'))),
@@ -141,11 +124,79 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Lab Drift Velocity Summary Card
+            OmniCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.show_chart_rounded, size: 20, color: c.brand),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Lab Drift Velocity Engine',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(6)),
+                        child: Text(
+                          '${driftMarkers.length} tests',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.brand),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Computes rate of change per month (slope/mo) and predicts boundary crossing timelines before lab limits are exceeded.',
+                    style: TextStyle(fontSize: 11.5, color: c.textMuted, height: 1.35),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (driftMarkers.isEmpty)
+                    Text('No lab data logged yet.', style: TextStyle(fontSize: 12, color: c.textMuted))
+                  else
+                    for (final m in driftMarkers.take(5))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: m.status == 'out_of_range'
+                                    ? c.statusBad
+                                    : (m.status == 'drifting_toward_high' || m.status == 'drifting_toward_low' ? c.statusWarn : c.statusGood),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(m.testName, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                            ),
+                            Text(
+                              '${m.latestValue} ${m.unit}${m.slopePerMonth != null ? ' (${m.slopePerMonth! >= 0 ? '+' : ''}${m.slopePerMonth}/mo)' : ''}',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('lab.add'))),
             ),
             const SizedBox(height: 22),
+
             Text(context.t('lab.all_results'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
             const SizedBox(height: 10),
             if (_results.isEmpty)
@@ -164,7 +215,12 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
                           width: 8,
                           height: 8,
                           margin: const EdgeInsets.only(right: 12),
-                          decoration: BoxDecoration(color: _statusColor(r.status, c), shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                            color: (r.normalMin != null && r.value < r.normalMin!) || (r.normalMax != null && r.value > r.normalMax!)
+                                ? c.statusWarn
+                                : c.statusGood,
+                            shape: BoxShape.circle,
+                          ),
                         ),
                         Expanded(
                           child: Column(
@@ -173,7 +229,7 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
                               Text(r.testName, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
                               Row(
                                 children: [
-                                  Text('${r.value} ${r.unit}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _statusColor(r.status, c))),
+                                  Text('${r.value} ${r.unit}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.textPrimary)),
                                   if (r.normalMin != null && r.normalMax != null) ...[
                                     const SizedBox(width: 8),
                                     Text('(${r.normalMin}–${r.normalMax})', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),

@@ -21,15 +21,19 @@ class OmniApp extends StatelessWidget {
         builder: (context) {
           final themeController = context.watch<ThemeController>();
           final localeController = context.watch<LocaleController>();
+          final activeTheme = themeController.activeTheme;
+
+          final lightTheme = activeTheme != null ? AppTheme.fromTheme(activeTheme) : AppTheme.light();
+          final darkTheme = activeTheme != null ? AppTheme.fromTheme(activeTheme) : AppTheme.dark();
 
           return InheritedLocaleController(
             controller: localeController,
             child: MaterialApp(
               title: 'Omni',
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
-              themeMode: themeController.mode,
+              theme: lightTheme,
+              darkTheme: darkTheme,
+              themeMode: activeTheme != null ? ThemeMode.light : themeController.mode,
               locale: localeController.locale,
               supportedLocales: kSupportedLocales,
               localizationsDelegates: const [

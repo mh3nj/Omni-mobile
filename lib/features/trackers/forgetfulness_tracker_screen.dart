@@ -93,8 +93,6 @@ class _ForgetfulnessTrackerScreenState extends State<ForgetfulnessTrackerScreen>
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    final now = DateTime.now();
-    final weeklyAvg = _incidents.isEmpty ? 0.0 : _incidents.where((i) => now.difference(i.time).inDays < 7).length.toDouble();
 
     return Scaffold(
       backgroundColor: c.bgPrimary,
@@ -102,91 +100,91 @@ class _ForgetfulnessTrackerScreenState extends State<ForgetfulnessTrackerScreen>
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.psychology_alt_outlined, color: c.brand, size: 19),
-            ),
-            const SizedBox(width: 12),
-            Text(context.t('forgetfulness.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('forgetfulness.total_incidents'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text('${_incidents.length}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  ],
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.psychology_alt_outlined, color: c.brand, size: 19),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Text(context.t('forgetfulness.title'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OmniCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('forgetfulness.trend'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                    const SizedBox(height: 6),
-                    Text(context.t('forgetfulness.$_trend'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('forgetfulness.log_today'))),
-        ),
-        const SizedBox(height: 22),
-        Text(context.t('forgetfulness.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
-        if (_incidents.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: Text(context.t('forgetfulness.no_entries'), style: TextStyle(color: c.textMuted))),
-          )
-        else
-          Column(
-            children: [
-              for (final i in _incidents)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
                   child: OmniCard(
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(i.whatForgotten, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
-                              if (i.context_.isNotEmpty) Text(i.context_, style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
-                              Text(DateFormat('MMM d, HH:mm').format(i.time), style: TextStyle(fontSize: 11, color: c.textMuted)),
-                            ],
-                          ),
-                        ),
-                        IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(i.id)),
+                        Text(context.t('forgetfulness.total_incidents'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                        const SizedBox(height: 6),
+                        Text('${_incidents.length}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
                       ],
                     ),
                   ),
                 ),
-            ],
-          ),
-      ],
-    ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OmniCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.t('forgetfulness.trend'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                        const SizedBox(height: 6),
+                        Text(context.t('forgetfulness.$_trend'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('forgetfulness.log_today'))),
+            ),
+            const SizedBox(height: 22),
+            Text(context.t('forgetfulness.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+            const SizedBox(height: 10),
+            if (_incidents.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                child: Center(child: Text(context.t('forgetfulness.no_entries'), style: TextStyle(color: c.textMuted))),
+              )
+            else
+              Column(
+                children: [
+                  for (final i in _incidents)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OmniCard(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(i.whatForgotten, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.textPrimary)),
+                                  if (i.context_.isNotEmpty) Text(i.context_, style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                                  Text(DateFormat('MMM d, HH:mm').format(i.time), style: TextStyle(fontSize: 11, color: c.textMuted)),
+                                ],
+                              ),
+                            ),
+                            IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(i.id)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

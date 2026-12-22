@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'local_store.dart';
 
 /// Cross-Device Zero-Knowledge Sync Service (.omnivault v1)
 ///
@@ -17,25 +18,38 @@ class OmniSyncService {
     'omni_bp',
     'omni_water',
     'omni_food',
+    'omni_meals',
     'omni_sleep',
     'omni_activity',
     'omni_habits',
     'omni_dental',
+    'omni_teeth_issues',
+    'omni_dentist_visits',
     'omni_weight',
+    'omni_height_cm',
     'omni_vision',
+    'omni_vision_prescriptions',
     'omni_vision_exams',
+    'omni_hearing',
     'omni_hearing_tests',
     'omni_hearing_tinnitus',
     'omni_hearing_noise',
+    'omni_tinnitus',
+    'omni_noise_exposure',
     'omni_skin_wounds',
     'omni_skin_daily',
     'omni_reproductive_cycles',
     'omni_reproductive_sexual',
+    'omni_bladder',
     'omni_bladder_urination',
     'omni_bladder_uti',
+    'omni_urination',
+    'omni_uti',
     'omni_nails',
     'omni_nails_fungal',
     'omni_liver',
+    'omni_liver_logs',
+    'omni_liver_alcohol_free_days',
     'omni_intestines',
     'omni_lungs',
     'omni_spleen',
@@ -44,6 +58,8 @@ class OmniSyncService {
     'omni_large_intestine',
     'omni_pills',
     'omni_pill_logs',
+    'omni_insulin',
+    'omni_insulin_sites',
     'omni_caffeine',
     'omni_salt_sugar',
     'omni_user_name',
@@ -52,6 +68,31 @@ class OmniSyncService {
     'omni_user_prefs_v2',
     'omni_custom_themes_v2',
     'omni_active_theme_id_v2',
+    'omni_barber',
+    'omni_barbershop',
+    'omni_hand_therapy',
+    'omni_hand_gesture',
+    'omni_hair_checks',
+    'omni_hair',
+    'omni_stress_sessions',
+    'omni_forgetfulness',
+    'omni_appointments',
+    'omni_doctor_appointments',
+    'omni_foot_diary',
+    'omni_lab_results',
+    'omni_voice_commands',
+    'omni_voice_log',
+    'omni_meditation_sessions',
+    'omni_readings',
+    'omni_writings',
+    'omni_fun_activities',
+    'omni_social_interactions',
+    'omni_hygiene',
+    'omni_bone_cracking',
+    'omni_ai_chats',
+    'omni_ai_settings',
+    'omni_notifications_read',
+    'omni_settings',
   };
 
   /// Export current local SharedPreferences keys into an .omnivault JSON map.
@@ -63,16 +104,16 @@ class OmniSyncService {
     required Future<String> Function(String input) sha256Hex,
     Future<String> Function(String plainText)? encryptPayload,
   }) async {
+    await LocalStore.instance.init();
     final prefs = await SharedPreferences.getInstance();
     final Map<String, dynamic> dataMap = {};
     for (final key in allowedSyncKeys) {
-      final raw = prefs.getString(key);
-      if (raw != null && raw.isNotEmpty) {
-        try {
-          dataMap[key] = jsonDecode(raw);
-        } catch (_) {
-          dataMap[key] = raw;
-        }
+      final raw = LocalStore.instance.getString(key);
+      if (raw == null || raw.isEmpty) continue;
+      try {
+        dataMap[key] = jsonDecode(raw);
+      } catch (_) {
+        dataMap[key] = raw;
       }
     }
 

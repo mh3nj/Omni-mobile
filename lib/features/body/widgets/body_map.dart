@@ -303,7 +303,7 @@ class _BodyMapState extends State<BodyMap> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: c.accent.withOpacity(0.14),
+                      color: c.accent.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(_iconFor(activeAnchor.id), size: 20, color: c.accent),
@@ -533,12 +533,20 @@ class _BodyMapState extends State<BodyMap> {
                         center: const Alignment(0, -0.22),
                         radius: 0.72,
                         colors: [
-                          c.accent.withOpacity(0.18),
+                          c.accent.withValues(alpha: 0.18),
                           Colors.transparent,
                         ],
                       ),
                     ),
                   ),
+                ),
+
+                // Base silhouette underlay so body outline is always visible behind peeled internal organs
+                _plateLayer(
+                  _sex == _AtlasSex.female
+                      ? (_side == _AtlasSide.front ? 'assets/anatomy/female_front_surface.jpg' : 'assets/anatomy/female_back_muscular.jpg')
+                      : (_side == _AtlasSide.front ? 'assets/anatomy/front_surface.jpg' : 'assets/anatomy/back_muscular.jpg'),
+                  0.32,
                 ),
 
                 // Pinch-to-zoom photorealistic multi-layer plate stack
@@ -617,7 +625,7 @@ class _BodyMapState extends State<BodyMap> {
                                             width: active ? 26 : 16,
                                             height: active ? 26 : 16,
                                             decoration: BoxDecoration(
-                                              color: dotColor.withOpacity(active ? 0.34 : 0.20),
+                                              color: dotColor.withValues(alpha: active ? 0.34 : 0.20),
                                               shape: BoxShape.circle,
                                             ),
                                           ),
@@ -633,7 +641,7 @@ class _BodyMapState extends State<BodyMap> {
                                                 width: active ? 2.0 : 1.5,
                                               ),
                                               boxShadow: [
-                                                BoxShadow(color: dotColor.withOpacity(0.8), blurRadius: 10),
+                                                BoxShadow(color: dotColor.withValues(alpha: 0.8), blurRadius: 10),
                                               ],
                                             ),
                                           ),
@@ -802,10 +810,10 @@ class _BodyMapState extends State<BodyMap> {
         opacity: opacity.clamp(0.0, 1.0),
         child: Image.asset(
           assetPath,
-          fit: BoxFit.cover,
-          cacheWidth: 960,
+          fit: BoxFit.contain,
           gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
         ),
       ),
     );
@@ -842,7 +850,7 @@ class _BodyMapState extends State<BodyMap> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? c.accent.withOpacity(0.18) : Colors.transparent,
+          color: active ? c.accent.withValues(alpha: 0.18) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(

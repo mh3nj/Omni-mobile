@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/i18n/app_localizations.dart';
+import '../../core/services/intelligence_engine.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
@@ -54,6 +56,7 @@ class DoctorAppointmentsScreen extends StatefulWidget {
 class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
   List<_Appointment> _appointments = [];
   bool _loaded = false;
+  bool _copiedBrief = false;
 
   @override
   void initState() {
@@ -94,6 +97,15 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
     );
   }
 
+  Future<void> _copyBriefMarkdown(DoctorVisitBrief brief) async {
+    final md = IntelligenceEngine.formatVisitBriefMarkdown(brief);
+    await Clipboard.setData(ClipboardData(text: md));
+    setState(() => _copiedBrief = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copiedBrief = false);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -107,6 +119,8 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
     final now = DateTime.now();
     final upcoming = _appointments.where((a) => a.date.isAfter(now)).toList();
     final past = _appointments.where((a) => !a.date.isAfter(now)).toList().reversed.toList();
+    final todayYmd = DateFormat('yyyy-MM-dd').format(now);
+    final visitBrief = IntelligenceEngine.buildDoctorVisitBrief(todayYmd);
 
     return Scaffold(
       backgroundColor: c.bgPrimary,
@@ -116,11 +130,75 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Doctor Visit Brief Generator Card
+            OmniCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.description_outlined, size: 20, color: c.brand),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Doctor Visit Brief',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.textPrimary),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _copyBriefMarkdown(visitBrief),
+                        icon: Icon(_copiedBrief ? Icons.check : Icons.copy, size: 14),
+                        label: Text(_copiedBrief ? 'Copied' : 'Copy Brief .md', style: const TextStyle(fontSize: 11)),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Auto-generated one-page local report aggregating active meds, recent vitals, lab drift alerts, and questions for your clinician.',
+                    style: TextStyle(fontSize: 12, color: c.textSecondary, height: 1.35),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (visitBrief.vitals.isNotEmpty) ...[
+                    Text('Vitals Summary', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.brand)),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final v in visitBrief.vitals)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: c.bgSecondary, borderRadius: BorderRadius.circular(6)),
+                            child: Text('${v['label']}: ${v['value']}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+
+                  if (visitBrief.suggestedQuestions.isNotEmpty) ...[
+                    Text('Suggested Doctor Questions', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
+                    const SizedBox(height: 4),
+                    for (var i = 0; i < visitBrief.suggestedQuestions.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text('${i + 1}. ${visitBrief.suggestedQuestions[i]}', style: TextStyle(fontSize: 11.5, color: c.textSecondary, height: 1.3)),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('doctor.add'))),
             ),
             const SizedBox(height: 22),
+
             Text(context.t('doctor.upcoming'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
             const SizedBox(height: 10),
             if (upcoming.isEmpty)

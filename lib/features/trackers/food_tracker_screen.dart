@@ -8,41 +8,83 @@ import '../../widgets/omni_card.dart';
 
 const _kStoreKey = 'omni_food';
 
-class _Meal {
+enum GiLevel { low, medium, high }
+
+class FoodItem {
   final String id;
   final String name;
-  final String? altName;
-  final int? calories;
-  final double? carbs;
-  final double? protein;
-  final double? fat;
-  final String? notes;
-  final DateTime time;
+  final String? nameFa;
+  final String category;
+  final double carbs;
+  final double protein;
+  final double fat;
+  final int calories;
+  final GiLevel giLevel;
+  final String servingUnit;
+  final double servingSize;
+  final bool isCustom;
 
-  _Meal({required this.id, required this.name, this.altName, this.calories, this.carbs, this.protein, this.fat, this.notes, required this.time});
+  const FoodItem({
+    required this.id,
+    required this.name,
+    this.nameFa,
+    required this.category,
+    required this.carbs,
+    required this.protein,
+    required this.fat,
+    required this.calories,
+    required this.giLevel,
+    required this.servingUnit,
+    required this.servingSize,
+    this.isCustom = false,
+  });
+}
+
+class MealLog {
+  final String id;
+  final String date;
+  final String mealType;
+  final List<Map<String, dynamic>> foods;
+  final double totalCarbs;
+  final double? bloodSugarBefore;
+  final double? bloodSugarAfter;
+  final double? insulinDose;
+  final String? notes;
+
+  MealLog({
+    required this.id,
+    required this.date,
+    required this.mealType,
+    required this.foods,
+    required this.totalCarbs,
+    this.bloodSugarBefore,
+    this.bloodSugarAfter,
+    this.insulinDose,
+    this.notes,
+  });
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'name': name,
-        'altName': altName,
-        'calories': calories,
-        'carbs': carbs,
-        'protein': protein,
-        'fat': fat,
+        'date': date,
+        'mealType': mealType,
+        'foods': foods,
+        'totalCarbs': totalCarbs,
+        'bloodSugarBefore': bloodSugarBefore,
+        'bloodSugarAfter': bloodSugarAfter,
+        'insulinDose': insulinDose,
         'notes': notes,
-        'time': time.toIso8601String(),
       };
 
-  factory _Meal.fromJson(Map<String, dynamic> j) => _Meal(
+  factory MealLog.fromJson(Map<String, dynamic> j) => MealLog(
         id: j['id'] as String,
-        name: j['name'] as String,
-        altName: j['altName'] as String?,
-        calories: j['calories'] == null ? null : (j['calories'] as num).toInt(),
-        carbs: j['carbs'] == null ? null : (j['carbs'] as num).toDouble(),
-        protein: j['protein'] == null ? null : (j['protein'] as num).toDouble(),
-        fat: j['fat'] == null ? null : (j['fat'] as num).toDouble(),
+        date: j['date'] as String,
+        mealType: j['mealType'] as String,
+        foods: (j['foods'] as List? ?? []).map((x) => Map<String, dynamic>.from(x as Map)).toList(),
+        totalCarbs: (j['totalCarbs'] as num? ?? 0).toDouble(),
+        bloodSugarBefore: (j['bloodSugarBefore'] as num?)?.toDouble(),
+        bloodSugarAfter: (j['bloodSugarAfter'] as num?)?.toDouble(),
+        insulinDose: (j['insulinDose'] as num?)?.toDouble(),
         notes: j['notes'] as String?,
-        time: DateTime.parse(j['time'] as String),
       );
 }
 
@@ -54,8 +96,18 @@ class FoodTrackerScreen extends StatefulWidget {
 }
 
 class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
-  List<_Meal> _meals = [];
+  List<MealLog> _logs = [];
   bool _loaded = false;
+  String _selectedMealType = 'breakfast';
+
+  final List<Map<String, String>> _mealTypes = const [
+    {'id': 'breakfast', 'name': 'Breakfast', 'nameFa': 'صبحانه'},
+    {'id': 'pre_lunch', 'name': 'Pre-Lunch Snack', 'nameFa': 'میان‌وعده قبل ناهار'},
+    {'id': 'lunch', 'name': 'Lunch', 'nameFa': 'ناهار'},
+    {'id': 'afternoon_snack', 'name': 'Afternoon Snack', 'nameFa': 'عصرانه'},
+    {'id': 'dinner', 'name': 'Dinner', 'nameFa': 'شام'},
+    {'id': 'bedtime', 'name': 'Bedtime Snack', 'nameFa': 'قبل از خواب'},
+  ];
 
   @override
   void initState() {
@@ -67,36 +119,33 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     await LocalStore.instance.init();
     final raw = LocalStore.instance.getList(_kStoreKey);
     setState(() {
-      _meals = raw.map(_Meal.fromJson).toList()..sort((a, b) => b.time.compareTo(a.time));
+      _logs = raw.map(MealLog.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
       _loaded = true;
     });
   }
 
-  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _meals.map((m) => m.toJson()).toList());
+  Future<void> _persist() => LocalStore.instance.setList(_kStoreKey, _logs.map((l) => l.toJson()).toList());
 
-  Future<void> _add(String name, int? cal, double? carbs, double? protein, double? fat, {String? altName, String? notes}) async {
-    setState(() {
-      _meals.insert(0, _Meal(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name, altName: altName, calories: cal, carbs: carbs, protein: protein, fat: fat, notes: notes, time: DateTime.now()));
-    });
+  Future<void> _deleteMeal(String id) async {
+    setState(() => _logs.removeWhere((l) => l.id == id));
     await _persist();
   }
 
-  Future<void> _delete(String id) async {
-    setState(() => _meals.removeWhere((m) => m.id == id));
-    await _persist();
-  }
-
-  bool _isToday(DateTime d) {
-    final now = DateTime.now();
-    return d.year == now.year && d.month == now.month && d.day == now.day;
-  }
-
-  void _openAddSheet() {
+  void _openAddMealSheet() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _AddMealSheet(onSubmit: _add),
+      builder: (_) => _AddMealSheet(
+        mealType: _selectedMealType,
+        onSave: (newLog) async {
+          setState(() {
+            _logs.removeWhere((l) => l.date == newLog.date && l.mealType == newLog.mealType);
+            _logs.insert(0, newLog);
+          });
+          await _persist();
+        },
+      ),
     );
   }
 
@@ -106,8 +155,11 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
     if (!_loaded) {
       return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
     }
-    final todayMeals = _meals.where((m) => _isToday(m.time)).toList();
-    final todayCalories = todayMeals.fold(0, (sum, m) => sum + (m.calories ?? 0));
+
+    final todayYmd = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final todayMeals = _logs.where((l) => l.date == todayYmd).toList();
+    final todayCarbs = todayMeals.fold<double>(0, (sum, l) => sum + l.totalCarbs);
+    final currentMeal = todayMeals.firstWhere((l) => l.mealType == _selectedMealType, orElse: () => MealLog(id: '', date: '', mealType: '', foods: [], totalCarbs: 0));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,6 +177,8 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           ],
         ),
         const SizedBox(height: 18),
+
+        // Summary cards
         Row(
           children: [
             Expanded(
@@ -132,9 +186,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(context.t('food.meals_logged'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                    Text(context.t('food.total_carbs_today'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                     const SizedBox(height: 6),
-                    Text('${todayMeals.length}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text('${todayCarbs.round()}g', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
                   ],
                 ),
               ),
@@ -145,9 +199,9 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(context.t('food.calories'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                    Text(context.t('food.meals_logged'), style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
                     const SizedBox(height: 6),
-                    Text('$todayCalories', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text('${todayMeals.length}/6', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.brand)),
                   ],
                 ),
               ),
@@ -155,85 +209,188 @@ class _FoodTrackerScreenState extends State<FoodTrackerScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(onPressed: _openAddSheet, icon: const Icon(Icons.add, size: 18), label: Text(context.t('food.log_meal'))),
+
+        // Meal type tabs
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final m in _mealTypes)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(Localizations.localeOf(context).languageCode == 'fa' || Localizations.localeOf(context).languageCode == 'ar' ? m['nameFa']! : m['name']!),
+                    selected: _selectedMealType == m['id'],
+                    onSelected: (_) => setState(() => _selectedMealType = m['id']!),
+                    selectedColor: c.brand,
+                    labelStyle: TextStyle(color: _selectedMealType == m['id'] ? c.brandInk : c.textSecondary, fontWeight: FontWeight.w600, fontSize: 12),
+                    backgroundColor: c.bgTertiary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Current meal detail card
+        OmniCard(
+          padding: const EdgeInsets.all(18),
+          child: currentMeal.id.isNotEmpty
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.t('food.logged_meal'),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary),
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.delete_outline, size: 18, color: c.statusBad),
+                          onPressed: () => _deleteMeal(currentMeal.id),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    for (final item in currentMeal.foods)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(item['name']?.toString() ?? 'Food', style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                            Text('${item['quantity']} ${item['unit']}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                          ],
+                        ),
+                      ),
+                    const Divider(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(context.t('food.total_carbs'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                        Text('${currentMeal.totalCarbs.round()}g', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.brand)),
+                      ],
+                    ),
+                    if (currentMeal.bloodSugarBefore != null || currentMeal.insulinDose != null) ...[
+                      const SizedBox(height: 8),
+                      if (currentMeal.bloodSugarBefore != null)
+                        Text('${context.t('food.blood_sugar_before')}: ${currentMeal.bloodSugarBefore!.round()} mg/dL', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                      if (currentMeal.insulinDose != null)
+                        Text('${context.t('food.insulin_dose')}: ${currentMeal.insulinDose!.round()} ${context.t('food.units')}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                    ],
+                  ],
+                )
+              : Column(
+                  children: [
+                    Icon(Icons.restaurant_outlined, size: 30, color: c.textMuted),
+                    const SizedBox(height: 8),
+                    Text(context.t('food.no_meal_logged'), style: TextStyle(fontSize: 13, color: c.textMuted)),
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(
+                      onPressed: _openAddMealSheet,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: Text(context.t('food.log_meal')),
+                    ),
+                  ],
+                ),
         ),
         const SizedBox(height: 22),
-        if (_meals.isEmpty)
+
+        // Logged meals history list
+        Text(context.t('food.history'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
+        const SizedBox(height: 10),
+        if (_logs.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
             child: Center(child: Text(context.t('food.no_meal_logged'), style: TextStyle(color: c.textMuted))),
           )
         else
-          Column(
-            children: [
-              for (final m in _meals)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OmniCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(m.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-                              Text(
-                                [
-                                  if (m.calories != null) '${m.calories} kcal',
-                                  if (m.carbs != null) '${m.carbs!.toStringAsFixed(0)}g ${context.t('food.carbs')}',
-                                ].join(' · '),
-                                style: TextStyle(fontSize: 11.5, color: c.textTertiary),
-                              ),
-                              Text(DateFormat('MMM d, HH:mm').format(m.time), style: TextStyle(fontSize: 11, color: c.textMuted)),
-                            ],
+          for (final log in _logs)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OmniCard(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(log.mealType.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.brand)),
+                          const SizedBox(height: 2),
+                          Text(
+                            log.foods.map((f) => f['name']).join(', '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary),
                           ),
-                        ),
-                        IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _delete(m.id)),
-                      ],
+                          Text('${log.totalCarbs.round()}g carbs · ${log.date}', style: TextStyle(fontSize: 11.5, color: c.textTertiary)),
+                        ],
+                      ),
                     ),
-                  ),
+                    IconButton(icon: Icon(Icons.close, size: 16, color: c.textMuted), onPressed: () => _deleteMeal(log.id)),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
       ],
     );
   }
 }
 
 class _AddMealSheet extends StatefulWidget {
-  final Future<void> Function(String name, int? cal, double? carbs, double? protein, double? fat, {String? altName, String? notes}) onSubmit;
-  const _AddMealSheet({required this.onSubmit});
+  final String mealType;
+  final Future<void> Function(MealLog log) onSave;
+
+  const _AddMealSheet({required this.mealType, required this.onSave});
 
   @override
   State<_AddMealSheet> createState() => _AddMealSheetState();
 }
 
 class _AddMealSheetState extends State<_AddMealSheet> {
-  final _nameController = TextEditingController();
-  final _altNameController = TextEditingController();
-  final _calController = TextEditingController();
+  final _foodNameController = TextEditingController();
   final _carbsController = TextEditingController();
-  final _proteinController = TextEditingController();
-  final _fatController = TextEditingController();
+  final _bsBeforeController = TextEditingController();
+  final _bsAfterController = TextEditingController();
+  final _insulinController = TextEditingController();
   final _notesController = TextEditingController();
+  final List<Map<String, dynamic>> _selectedFoods = [];
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _altNameController.dispose();
-    _calController.dispose();
+    _foodNameController.dispose();
     _carbsController.dispose();
-    _proteinController.dispose();
-    _fatController.dispose();
+    _bsBeforeController.dispose();
+    _bsAfterController.dispose();
+    _insulinController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _addFoodItem() {
+    final name = _foodNameController.text.trim();
+    final carbs = double.tryParse(_carbsController.text.trim()) ?? 0;
+    if (name.isEmpty) return;
+
+    setState(() {
+      _selectedFoods.add({
+        'name': name,
+        'carbs': carbs,
+        'quantity': 1,
+        'unit': 'serving',
+      });
+      _foodNameController.clear();
+      _carbsController.clear();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final totalCarbs = _selectedFoods.fold<double>(0, (sum, f) => sum + (f['carbs'] as num).toDouble() * (f['quantity'] as num).toDouble());
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -246,41 +403,94 @@ class _AddMealSheetState extends State<_AddMealSheet> {
             children: [
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 18),
-              Text(context.t('food.log_meal'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              Text('${context.t('food.log_meal')} (${widget.mealType})', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.textPrimary)),
               const SizedBox(height: 16),
-              TextField(controller: _nameController, autofocus: true, decoration: InputDecoration(labelText: context.t('food.name'))),
-              const SizedBox(height: 14),
-              TextField(controller: _altNameController, decoration: InputDecoration(labelText: context.t('food.alt_name'))),
-              const SizedBox(height: 14),
-              TextField(controller: _calController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('food.calories'))),
+
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(controller: _foodNameController, decoration: InputDecoration(labelText: context.t('food.name'))),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(controller: _carbsController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Carbs (g)')),
+                  ),
+                  IconButton(icon: Icon(Icons.add_circle, color: c.brand), onPressed: _addFoodItem),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              if (_selectedFoods.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: c.bgSecondary, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.border)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.t('food.selected_foods'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.textMuted)),
+                      const SizedBox(height: 6),
+                      for (var i = 0; i < _selectedFoods.length; i++)
+                        Row(
+                          children: [
+                            Expanded(child: Text(_selectedFoods[i]['name'], style: TextStyle(fontSize: 12.5, color: c.textPrimary))),
+                            Text('${_selectedFoods[i]['carbs']}g', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.brand)),
+                            IconButton(
+                              icon: Icon(Icons.remove_circle_outline, size: 16, color: c.statusBad),
+                              onPressed: () => setState(() => _selectedFoods.removeAt(i)),
+                            ),
+                          ],
+                        ),
+                      const Divider(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(context.t('food.total_carbs'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                          Text('${totalCarbs.round()}g', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: c.brand)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(child: TextField(controller: _carbsController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${context.t('food.carbs')} (g)'))),
+                  Expanded(
+                    child: TextField(controller: _bsBeforeController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('food.blood_sugar_before'))),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: _proteinController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${context.t('food.protein')} (g)'))),
-                  const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: _fatController, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${context.t('food.fat')} (g)'))),
+                  Expanded(
+                    child: TextField(controller: _bsAfterController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('food.blood_sugar_after'))),
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
-              TextField(controller: _notesController, decoration: InputDecoration(labelText: context.t('food.notes')), maxLines: 2),
+              const SizedBox(height: 10),
+              TextField(controller: _insulinController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.t('food.insulin_dose'))),
+              const SizedBox(height: 10),
+              TextField(controller: _notesController, decoration: InputDecoration(labelText: context.t('common.notes'))),
               const SizedBox(height: 18),
+
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () async {
-                    final name = _nameController.text.trim();
-                    if (name.isEmpty) return;
-                    await widget.onSubmit(
-                      name,
-                      int.tryParse(_calController.text.trim()),
-                      double.tryParse(_carbsController.text.trim()),
-                      double.tryParse(_proteinController.text.trim()),
-                      double.tryParse(_fatController.text.trim()),
-                      altName: _altNameController.text.trim().isNotEmpty ? _altNameController.text.trim() : null,
+                    if (_selectedFoods.isEmpty && _foodNameController.text.trim().isEmpty) return;
+                    if (_selectedFoods.isEmpty) _addFoodItem();
+
+                    final log = MealLog(
+                      id: DateTime.now().microsecondsSinceEpoch.toString(),
+                      date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                      mealType: widget.mealType,
+                      foods: _selectedFoods,
+                      totalCarbs: totalCarbs > 0 ? totalCarbs : (double.tryParse(_carbsController.text.trim()) ?? 0),
+                      bloodSugarBefore: double.tryParse(_bsBeforeController.text.trim()),
+                      bloodSugarAfter: double.tryParse(_bsAfterController.text.trim()),
+                      insulinDose: double.tryParse(_insulinController.text.trim()),
                       notes: _notesController.text.trim().isNotEmpty ? _notesController.text.trim() : null,
                     );
+
+                    await widget.onSave(log);
                     if (context.mounted) Navigator.of(context).pop();
                   },
                   child: Text(context.t('common.save')),

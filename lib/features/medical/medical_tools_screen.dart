@@ -28,17 +28,21 @@ class MedicalToolsScreen extends StatelessWidget {
       children: [
         Text(
           context.t('nav.medical').toUpperCase(),
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: c.textTertiary),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: c.textTertiary),
         ),
         const SizedBox(height: 4),
-        Text(context.t('smart_tools.title'), style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+        Text(
+          context.t('smart_tools.title'),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.4),
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 4),
         Text(context.t('smart_tools.subtitle'), style: TextStyle(color: c.textTertiary, fontSize: 13), textAlign: TextAlign.center),
         const SizedBox(height: 22),
         _ToolGroup(title: context.t('smart_tools.group_care'), tools: care),
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         _ToolGroup(title: context.t('smart_tools.group_monitoring'), tools: monitoring),
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         _ToolGroup(title: context.t('smart_tools.group_data'), tools: data),
       ],
     );
@@ -56,17 +60,17 @@ class _ToolGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.textPrimary)),
-        const SizedBox(height: 10),
+        Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: c.textPrimary, letterSpacing: -0.2)),
+        const SizedBox(height: 12),
         LayoutBuilder(builder: (context, constraints) {
           final cols = constraints.maxWidth > 560 ? 4 : 2;
           return GridView.count(
             crossAxisCount: cols,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.05,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.1,
             children: [
               for (final tool in tools)
                 OmniCard(
@@ -84,23 +88,23 @@ class _ToolGroup extends StatelessWidget {
                       },
                     ),
                   ),
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(color: c.bgTertiary, borderRadius: BorderRadius.circular(12)),
-                        child: Icon(tool.icon, size: 18, color: c.textSecondary),
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(14)),
+                        child: Icon(tool.icon, size: 20, color: c.brand),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         context.t(tool.labelKey),
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textPrimary),
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
                       ),
                     ],
                   ),
