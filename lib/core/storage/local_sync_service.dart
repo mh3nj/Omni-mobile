@@ -1,77 +1,43 @@
-import 'dart:async' show VoidCallback, Timer;
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
+import '../services/data_portability.dart' show applySnapshot;
 import 'local_store.dart';
 import 'omni_sync_service.dart';
 
-/// Local-network sync between Omni Desktop, Flutter APK, and Omni Website.
+/// Direct local-network sync between Omni Desktop, Flutter Mobile and Omni Web.
 ///
-/// Discovery: UDP broadcast on port 40411.
-/// Data exchange: HTTP on port 40410.
-///
-/// Any device can be the "host". Others discover via UDP and POST their
-/// .omnivault bundle to the host. The host merges (git-style, record-level)
-/// and returns conflicts for user approval.
+/// Host: HTTP server on port 40410.
+/// Client: POST /sync with a plain .omnivault bundle. The host merges both
+/// sides, saves the merged data, and returns the merged bundle. The client
+/// saves the returned bundle too. No UDP, no polling, no background loops.
 class LocalSyncService {
-  static const int discoveryPort = 40411;
   static const int httpPort = 40410;
-  static const String discoverMsg = 'OMNI_SYNC_DISCOVER';
-  static const String hereMsg = 'OMNI_SYNC_HERE';
 
   static final LocalSyncService _instance = LocalSyncService._internal();
   factory LocalSyncService() => _instance;
   LocalSyncService._internal();
 
   HttpServer? _server;
-  RawDatagramSocket? _udpSocket;
   String? _myIp;
   String? _hostIp;
   bool _isHosting = false;
-  bool _discovering = false;
+  String? _lastErrorCode;
 
-  /// Discovered peers on the LAN (ip -> lastSeen)
-  final Map<String, DateTime> _peers = {};
-
-  /// Pending conflicts waiting for user decision
-  final Map<String, ConflictEntry> _pendingConflicts = {};
-
-  /// Called when peers are discovered
-  void Function()? onPeersChanged;
-
-  /// Called when sync completes (success or with conflicts)
+  /// Called after a successful sync.
   void Function()? onSyncComplete;
 
-  /// Called when a conflict needs user resolution
-  void Function()? onConflictDetected;
-
   String? get hostIp => _hostIp;
+  String? get myIp => _myIp;
+  String? get lastErrorCode => _lastErrorCode;
   bool get isHosting => _isHosting;
-  bool get discovering => _discovering;
-  Map<String, DateTime> get peers => Map.unmodifiable(_peers);
-  Map<String, ConflictEntry> get pendingConflicts =>
-      Map.unmodifiable(_pendingConflicts);
+  String? get hostingAddress => _myIp == null ? null : '$_myIp:$httpPort';
 
-  // Debounce + cooldown to prevent discovery feedback loops from freezing the UI
-  Timer? _peersChangedDebounce;
-  final Map<String, DateTime> _lastPeerUpdate = {};
-  static const Duration _peerCooldown = Duration(seconds: 30);
-  static const Duration _peersChangedDebounceMs = Duration(seconds: 2);
-
-  void _notifyPeersChanged() {
-    _peersChangedDebounce?.cancel();
-    _peersChangedDebounce = Timer(_peersChangedDebounceMs, () {
-      onPeersChanged?.call();
-    });
-  }
-
-  /// Start hosting sync on this device (HTTP server only).
-  /// Does NOT bind a UDP socket — call [discoverPeers] to scan.
+  /// Start hosting sync on this device. Binds the HTTP server only.
   Future<bool> startHosting() async {
-    if (_isHosting) return true;
+    if (_isHosting && _server != null) return true;
+    _lastErrorCode = null;
     try {
       _myIp = await _localIp();
       _server = await HttpServer.bind(InternetAddress.anyIPv4, httpPort);
@@ -79,337 +45,262 @@ class LocalSyncService {
       _isHosting = true;
       return true;
     } catch (e) {
-      print('LocalSyncService startHosting error: $e');
+      _lastErrorCode = 'port_busy';
+      _server = null;
+      _isHosting = false;
       return false;
     }
   }
 
-  /// Stop hosting.
   Future<void> stopHosting() async {
     _isHosting = false;
-    await _server?.close();
-    _server = null;
-    await stopDiscovery();
-  }
-
-  /// One-shot LAN peer discovery: bind UDP, send a single broadcast,
-  /// listen for 10 seconds, then close the socket. No periodic timer —
-  /// eliminates any possibility of a discovery feedback loop.
-  Future<void> discoverPeers({Duration listenFor = const Duration(seconds: 10)}) async {
-    if (_discovering) return;
-    _discovering = true;
     try {
-      _myIp = await _localIp();
-      await _startUdpDiscovery();
-      _sendDiscoveryBroadcast();
-      // Listen for responses for the configured duration, then stop.
-      await Future.delayed(listenFor);
-    } finally {
-      _discovering = false;
-      await stopDiscovery();
-    }
-  }
-
-  /// Stop discovery (closes UDP socket, cancels timers).
-  Future<void> stopDiscovery() async {
-    _discovering = false;
-    _peersChangedDebounce?.cancel();
-    _peersChangedDebounce = null;
-    _udpSocket?.close();
-    _udpSocket = null;
-  }
-
-  /// Connect to a host IP (client mode).
-  Future<void> setHost(String ip) async {
-    await stopDiscovery();
-    _hostIp = ip;
-    _peers[ip] = DateTime.now();
-    _notifyPeersChanged();
-  }
-
-  /// Sync all local data with the host. Returns merged bundle or throws with conflicts.
-  Future<Map<String, dynamic>> syncWithHost() async {
-    if (_hostIp == null) {
-      throw Exception('No sync host set');
-    }
-
-    // Export our local bundle
-    final localBundle = await OmniSyncService.exportBundle(
-      deviceLabel: 'Flutter Android',
-      deviceId: 'flutter_android',
-      sha256Hex: (input) async {
-        final bytes = utf8.encode(input);
-        return _sha256Hex(bytes);
-      },
-    );
-
-    final url = Uri.http(_hostIp!, '$httpPort/sync');
-    final response = await HttpClient().postUrl(url).then((req) {
-      req.headers.contentType = ContentType.json;
-      req.add(utf8.encode(jsonEncode(localBundle)));
-      return req.close();
-    });
-
-    final body = await response.transform(utf8.decoder).join();
-    final result = jsonDecode(body) as Map<String, dynamic>;
-
-    if (result['conflicts'] != null && (result['conflicts'] as List).isNotEmpty) {
-      // Store conflicts for user resolution
-      final conflicts = result['conflicts'] as List;
-      for (final c in conflicts) {
-        final entry = ConflictEntry(
-          key: c['key'] as String,
-          localValue: c['local_value'],
-          remoteValue: c['remote_value'],
-          localTimestamp: c['local_timestamp'] as num?,
-          remoteTimestamp: c['remote_timestamp'] as num?,
-        );
-        _pendingConflicts[entry.key] = entry;
-      }
-      onConflictDetected?.call();
-      throw Exception('Conflicts detected: ${_pendingConflicts.length} keys need resolution');
-    }
-
-    // Merge returned bundle into local storage
-    await _applyRemoteBundle(result);
-    onSyncComplete?.call();
-    return result;
-  }
-
-  /// Resolve a pending conflict: user chooses local, remote, or merge.
-  Future<void> resolveConflict(String key, Resolution choice) async {
-    final entry = _pendingConflicts.remove(key);
-    if (entry == null) return;
-
-    final prefs = await SharedPreferences.getInstance();
-    final currentRaw = LocalStore.instance.getString(key);
-    final current = currentRaw == null ? null : jsonDecode(currentRaw);
-
-    dynamic chosen;
-    switch (choice) {
-      case Resolution.local:
-        chosen = current;
-        break;
-      case Resolution.remote:
-        chosen = entry.remoteValue;
-        break;
-      case Resolution.merge:
-        // Merge arrays record-level (newest wins), objects deep-merge
-        chosen = _mergeValues(current, entry.remoteValue);
-        break;
-    }
-
-    await LocalStore.instance.setString(key, jsonEncode(chosen));
-    onSyncComplete?.call();
-  }
-
-  /// Get all pending conflict keys
-  List<String> get conflictKeys => _pendingConflicts.keys.toList();
-
-  // -------------------------------------------------------------------------
-  // Internals
-  // -------------------------------------------------------------------------
-
-  Future<void> _startUdpDiscovery() async {
-    try {
-      _udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, discoveryPort);
-      _udpSocket!.broadcastEnabled = true;
-      _udpSocket!.listen((event) {
-        final datagram = _udpSocket!.receive();
-        if (datagram == null) return;
-        final bytes = datagram.data;
-        final addr = datagram.address;
-        final msg = utf8.decode(bytes).trim();
-
-        // Ignore our own broadcast
-        if (addr.address == _myIp) return;
-
-        if (msg == discoverMsg) {
-          // Someone is looking for a host — respond only if we're hosting
-          // AND not already connected as a client to another host
-          if (_isHosting && _hostIp == null) {
-            final response = '$hereMsg:${_myIp}:$httpPort';
-            _udpSocket!.send(
-              utf8.encode(response),
-              addr,
-              discoveryPort,
-            );
-          }
-        } else if (msg.startsWith('$hereMsg:')) {
-          // Someone announced themselves as a host
-          final parts = msg.substring(hereMsg.length + 1).split(':');
-          if (parts.length >= 2) {
-            final ip = parts[0];
-            if (ip != _myIp) {
-              // Cooldown: don't re-notify for same IP within 60s
-              final now = DateTime.now();
-              final last = _lastPeerUpdate[ip];
-              if (last == null || now.difference(last) >= _peerCooldown) {
-                _lastPeerUpdate[ip] = now;
-                _peers[ip] = now;
-                _notifyPeersChanged();
-              }
-            }
-          }
-        }
-      });
-    } catch (e) {
-      print('LocalSyncService UDP error: $e');
-    }
-  }
-
-  void _sendDiscoveryBroadcast() {
-    final broadcast = InternetAddress('255.255.255.255');
-    try {
-      _udpSocket?.send(utf8.encode(discoverMsg), broadcast, discoveryPort);
+      await _server?.close(force: true);
     } catch (_) {}
+    _server = null;
   }
+
+  /// Normalize a host entered by the user. Accepts "192.168.1.2",
+  /// "192.168.1.2:40410" or "http://192.168.1.2:40410/".
+  String normalizeHost(String input) {
+    var value = input.trim();
+    if (value.isEmpty) throw const LocalSyncException('enter_host');
+    if (value.contains('://')) value = value.substring(value.indexOf('://') + 3);
+    value = value.split('/').first.trim();
+    if (value.isEmpty) throw const LocalSyncException('enter_host');
+    if (!RegExp(r'^[0-9a-zA-Z.\-]+(:\d+)?$').hasMatch(value)) {
+      throw const LocalSyncException('invalid_host');
+    }
+    if (!value.contains(':')) value = '$value:$httpPort';
+    final parts = value.split(':');
+    final port = int.tryParse(parts[1]);
+    if (parts[0].isEmpty || port == null || port <= 0 || port > 65535) {
+      throw const LocalSyncException('invalid_host');
+    }
+    return '${parts[0]}:$port';
+  }
+
+  /// Full two-way sync with a host on the local network.
+  Future<Map<String, int>> syncWithHostAddress(String input) async {
+    final authority = normalizeHost(input);
+    await LocalStore.instance.init();
+
+    final localBundle = await OmniSyncService.exportBundle(
+      deviceLabel: 'Omni Mobile',
+      deviceId: 'flutter_android',
+      sha256Hex: (text) async => _fnvHash(text),
+    );
+    final localPayload = _extractPayload(localBundle);
+
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    try {
+      final request = await client
+          .postUrl(Uri.parse('http://$authority/sync'))
+          .timeout(const Duration(seconds: 8));
+      request.headers.contentType = ContentType.json;
+      request.add(utf8.encode(jsonEncode(localBundle)));
+      final response = await request.close().timeout(const Duration(seconds: 25));
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 25));
+      if (response.statusCode != 200) {
+        throw _readError(body, response.statusCode);
+      }
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(body);
+      } catch (_) {
+        throw const LocalSyncException('invalid_bundle');
+      }
+      final remotePayload = _extractPayload(decoded);
+      if (remotePayload.isEmpty && localPayload.isNotEmpty) {
+        throw const LocalSyncException('empty_payload');
+      }
+      final merged = OmniSyncService.mergeMaps(localPayload, remotePayload);
+      await applySnapshot(merged);
+      _hostIp = authority;
+
+      var added = 0;
+      var updated = 0;
+      for (final entry in remotePayload.entries) {
+        final before = localPayload[entry.key];
+        if (before == null) {
+          added++;
+        } else if (jsonEncode(before) != jsonEncode(entry.value)) {
+          updated++;
+        }
+      }
+      onSyncComplete?.call();
+      return {
+        'keys': merged.length,
+        'added': added,
+        'updated': updated,
+      };
+    } on TimeoutException {
+      throw const LocalSyncException('host_timeout');
+    } on SocketException {
+      throw const LocalSyncException('host_unreachable');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Map<String, int>> syncWithHost() async {
+    if (_hostIp == null) throw const LocalSyncException('enter_host');
+    return syncWithHostAddress(_hostIp!);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Host HTTP server
+  // ---------------------------------------------------------------------------
 
   Future<void> _handleHttpRequest(HttpRequest request) async {
-    if (request.uri.path == '/sync') {
-      final body = await utf8.decodeStream(request);
-      final remoteBundle = jsonDecode(body) as Map<String, dynamic>;
-
-      // Export our local bundle
-      final localBundle = await OmniSyncService.exportBundle(
-        deviceLabel: 'Omni Desktop',
-        deviceId: 'desktop',
-        sha256Hex: (input) async {
-          final bytes = utf8.encode(input);
-          return _sha256Hex(bytes);
-        },
-      );
-
-      // Merge git-style
-      final localMap = localBundle['payload'] as Map<String, dynamic>? ?? {};
-      final remoteMap = remoteBundle['payload'] as Map<String, dynamic>? ?? {};
-
-      final conflicts = <Map<String, dynamic>>[];
-      final merged = Map<String, dynamic>.from(localMap);
-
-      for (final entry in remoteMap.entries) {
-        final key = entry.key;
-        final incoming = entry.value;
-        final existing = localMap[key];
-
-        if (existing == null) {
-          merged[key] = incoming;
-        } else if (_valuesEqual(existing, incoming)) {
-          // Same value, no conflict
-          merged[key] = incoming;
-        } else {
-          // Conflict — keep local, report for user resolution
-          conflicts.add({
-            'key': key,
-            'local_value': existing,
-            'remote_value': incoming,
-            'local_timestamp': _timestampOf(existing),
-            'remote_timestamp': _timestampOf(incoming),
-          });
-        }
+    final response = request.response;
+    _addCors(response);
+    try {
+      if (request.method == 'OPTIONS') {
+        response.statusCode = 204;
+        await response.close();
+        return;
       }
-
-      final mergedBundle = {
-        'format': 'omni-vault',
-        'version': 1,
-        'deviceId': 'desktop_host',
-        'deviceLabel': 'Omni Desktop Host',
-        'exportedAt': DateTime.now().toUtc().toIso8601String(),
-        'encrypted': false,
-        'payload': merged,
-      };
-
-      final response = {
-        'conflicts': conflicts,
-        'merged': mergedBundle,
-      };
-
-      request.response
-        ..headers.contentType = ContentType.json
-        ..add(utf8.encode(jsonEncode(response)))
-        ..close();
-    } else if (request.uri.path == '/peers') {
-      request.response
-        ..headers.contentType = ContentType.json
-        ..add(utf8.encode(jsonEncode({'peers': _peers.keys.toList()})))
-        ..close();
-    } else {
-      request.response..statusCode = 404..close();
-    }
-  }
-
-  Future<void> _applyRemoteBundle(Map<String, dynamic> result) async {
-    final merged = result['merged'] as Map<String, dynamic>? ?? {};
-    final payload = merged['payload'] as Map<String, dynamic>? ?? {};
-    final prefs = await SharedPreferences.getInstance();
-
-    for (final entry in payload.entries) {
-      await prefs.setString(entry.key, jsonEncode(entry.value));
-    }
-  }
-
-  dynamic _mergeValues(dynamic local, dynamic remote) {
-    if (local == null) return remote;
-    if (remote == null) return local;
-    if (local is List && remote is List) {
-      // Merge arrays: combine and deduplicate by id if possible, newest wins
-      final combined = [...local, ...remote];
-      return combined;
-    }
-    if (local is Map && remote is Map) {
-      final merged = Map<String, dynamic>.from(local.cast<String, dynamic>());
-      for (final e in remote.entries) {
-        if (merged.containsKey(e.key) && !_valuesEqual(merged[e.key], e.value)) {
-          merged[e.key] = e.value; // remote wins for sub-conflicts
-        } else {
-          merged[e.key] = e.value;
-        }
+      if (request.method == 'GET' && request.uri.path == '/ping') {
+        await _sendJson(response, 200, {
+          'name': 'omni-sync',
+          'version': 1,
+          'app': 'mobile',
+          'deviceLabel': 'Omni Mobile',
+          'port': httpPort,
+        });
+        return;
       }
-      return merged;
-    }
-    return remote;
-  }
-
-  bool _valuesEqual(dynamic a, dynamic b) {
-    if (a == null && b == null) return true;
-    if (a == null || b == null) return false;
-    return jsonEncode(a) == jsonEncode(b);
-  }
-
-  num? _timestampOf(dynamic v) {
-    if (v is Map) {
-      for (final f in ['updatedAt', 'timestamp', 'createdAt', 'date']) {
-        final tv = v[f];
-        if (tv is num) return tv;
-        if (tv is String) {
-          final parsed = DateTime.tryParse(tv);
-          if (parsed != null) return parsed.millisecondsSinceEpoch;
+      if (request.method == 'GET' && request.uri.path == '/peers') {
+        await _sendJson(response, 200, {'peers': <String>[]});
+        return;
+      }
+      if (request.method == 'POST' && request.uri.path == '/sync') {
+        final body = await utf8.decoder.bind(request).join();
+        dynamic remoteBundle;
+        try {
+          remoteBundle = jsonDecode(body);
+        } catch (_) {
+          throw const LocalSyncException('invalid_bundle');
         }
+        final remotePayload = _extractPayload(remoteBundle);
+
+        final hostBundle = await OmniSyncService.exportBundle(
+          deviceLabel: 'Omni Mobile Host',
+          deviceId: 'flutter_android_host',
+          sha256Hex: (text) async => _fnvHash(text),
+        );
+        final hostPayload = _extractPayload(hostBundle);
+        final merged = OmniSyncService.mergeMaps(hostPayload, remotePayload);
+        await applySnapshot(merged);
+
+        final payloadText = OmniSyncService.stableStringify(merged);
+        await _sendJson(response, 200, {
+          'format': OmniSyncService.formatId,
+          'version': OmniSyncService.schemaVersion,
+          'deviceId': 'flutter_android_host',
+          'deviceLabel': 'Omni Mobile Host',
+          'exportedAt': DateTime.now().toUtc().toIso8601String(),
+          'encrypted': false,
+          'checksum': _fnvHash(payloadText),
+          'payload': payloadText,
+        });
+        return;
+      }
+      await _sendJson(response, 404, {'error': 'Not found'});
+    } catch (e) {
+      final code = e is LocalSyncException ? e.code : 'host_error';
+      try {
+        await _sendJson(response, 400, {'error': code});
+      } catch (_) {}
+    }
+  }
+
+  void _addCors(HttpResponse response) {
+    response.headers.set('Access-Control-Allow-Origin', '*');
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+    response.headers.set('Access-Control-Allow-Private-Network', 'true');
+  }
+
+  Future<void> _sendJson(HttpResponse response, int status, Map<String, dynamic> data) async {
+    response.statusCode = status;
+    response.headers.contentType = ContentType.json;
+    response.write(jsonEncode(data));
+    await response.close();
+  }
+
+  Map<String, dynamic> _extractPayload(dynamic raw) {
+    if (raw is! Map) throw const LocalSyncException('invalid_bundle');
+    if (raw['encrypted'] == true) {
+      throw const LocalSyncException('encrypted_not_supported');
+    }
+    dynamic source = raw['payload'];
+    if (source == null && raw['merged'] is Map) {
+      final merged = raw['merged'] as Map;
+      source = merged['payload'] ?? merged;
+    }
+    source ??= raw['data'];
+    if (source == null) throw const LocalSyncException('empty_payload');
+    if (source is String) {
+      try {
+        source = jsonDecode(source);
+      } catch (_) {
+        throw const LocalSyncException('invalid_bundle');
       }
     }
-    return null;
+    if (source is! Map) throw const LocalSyncException('invalid_bundle');
+    final out = <String, dynamic>{};
+    for (final entry in source.entries) {
+      final key = entry.key.toString();
+      if (OmniSyncService.allowedSyncKeys.contains(key)) {
+        out[key] = entry.value;
+      }
+    }
+    return out;
+  }
+
+  LocalSyncException _readError(String body, int status) {
+    try {
+      final parsed = jsonDecode(body);
+      if (parsed is Map && parsed['error'] is String) {
+        final code = parsed['error'] as String;
+        if (RegExp(r'^[a-z_]+$').hasMatch(code)) {
+          return LocalSyncException(code, status: status);
+        }
+      }
+    } catch (_) {}
+    return LocalSyncException('http_status', status: status);
   }
 
   Future<String> _localIp() async {
-    final interfaces = await NetworkInterface.list();
-    for (final iface in interfaces) {
-      for (final addr in iface.addresses) {
-        if (addr.type == InternetAddressType.IPv4 &&
-            !addr.isLoopback &&
-            addr.address.startsWith('192.168.') ||
-            addr.address.startsWith('10.') ||
-            addr.address.startsWith('172.')) {
-          return addr.address;
+    try {
+      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      String? fallback;
+      for (final iface in interfaces) {
+        for (final addr in iface.addresses) {
+          if (addr.isLoopback) continue;
+          final ip = addr.address;
+          if (ip.startsWith('192.168.') ||
+              ip.startsWith('10.') ||
+              RegExp(r'^172\.(1[6-9]|2\d|3[01])\.').hasMatch(ip)) {
+            return ip;
+          }
+          fallback ??= ip;
         }
       }
+      return fallback ?? '127.0.0.1';
+    } catch (_) {
+      return '127.0.0.1';
     }
-    return '0.0.0.0';
   }
 
-  String _sha256Hex(List<int> bytes) {
-    // Simple hash for checksum — in production use crypto package
+  String _fnvHash(String input) {
     var hash = 0x811c9dc5;
-    for (final b in bytes) {
+    for (final b in utf8.encode(input)) {
       hash ^= b;
       hash = (hash * 0x01000193) & 0xffffffff;
     }
@@ -417,37 +308,16 @@ class LocalSyncService {
   }
 
   void dispose() {
-    stopDiscovery();
     stopHosting();
   }
 }
 
-/// A pending conflict waiting for user resolution.
-class ConflictEntry {
-  final String key;
-  final dynamic localValue;
-  final dynamic remoteValue;
-  final num? localTimestamp;
-  final num? remoteTimestamp;
+/// Typed sync failure carrying a translation code (`sync.error_<code>`).
+class LocalSyncException implements Exception {
+  final String code;
+  final int? status;
+  const LocalSyncException(this.code, {this.status});
 
-  ConflictEntry({
-    required this.key,
-    required this.localValue,
-    required this.remoteValue,
-    this.localTimestamp,
-    this.remoteTimestamp,
-  });
-
-  String get localPreview => _preview(localValue);
-  String get remotePreview => _preview(remoteValue);
-
-  String _preview(dynamic v) {
-    if (v == null) return 'null';
-    if (v is String) return v.length > 60 ? '${v.substring(0, 60)}...' : v;
-    if (v is num) return v.toString();
-    return jsonEncode(v).length > 60 ? '${jsonEncode(v).substring(0, 60)}...' : jsonEncode(v);
-  }
+  @override
+  String toString() => code;
 }
-
-/// User's choice for resolving a conflict.
-enum Resolution { local, remote, merge }
