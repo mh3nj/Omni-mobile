@@ -38,6 +38,6 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout:1.2.1")
     implementation("androidx.wear.protolayout:protolayout-expression:1.2.1")
     implementation("androidx.wear.watchface:watchface-complications-data-source:1.3.0")
-    implementation("com.google.android.gms:play-services-wearable:18.2.0")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("com.google.guava:guava:32.1.3-android")
 }
