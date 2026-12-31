@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_log"
+        android:enabled="true"
+        android:icon="@drawable/ic_omni_shortcut_log"
+        android:shortcutShortLabel="@string/shortcut_quick_log_short"
+        android:shortcutLongLabel="@string/shortcut_quick_log_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="omni://quick-log"
+            android:targetPackage="com.example.omni"
+            android:targetClass="com.example.omni.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ai_chat"
+        android:enabled="true"
+        android:icon="@drawable/ic_omni_shortcut_ai"
+        android:shortcutShortLabel="@string/shortcut_ai_short"
+        android:shortcutLongLabel="@string/shortcut_ai_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="omni://ai"
+            android:targetPackage="com.example.omni"
+            android:targetClass="com.example.omni.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="body_map"
+        android:enabled="true"
+        android:icon="@drawable/ic_omni_shortcut_body"
+        android:shortcutShortLabel="@string/shortcut_body_short"
+        android:shortcutLongLabel="@string/shortcut_body_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="omni://body"
+            android:targetPackage="com.example.omni"
+            android:targetClass="com.example.omni.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_omni_shortcut_settings"
+        android:shortcutShortLabel="@string/shortcut_settings_short"
+        android:shortcutLongLabel="@string/shortcut_settings_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="omni://settings"
+            android:targetPackage="com.example.omni"
+            android:targetClass="com.example.omni.MainActivity" />
+    </shortcut>
+</shortcuts>

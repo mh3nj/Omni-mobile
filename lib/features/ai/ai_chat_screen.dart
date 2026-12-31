@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/agent/omni_tools.dart';
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
@@ -262,9 +263,9 @@ class _ChatWindowState extends State<_ChatWindow> {
       widget.onUpdate(updated);
     }
 
-    final messagesWithSystem = updatedMessages.length == 1
-        ? [AiMessage(role: 'system', content: kHealthSystemPrompt, timestamp: DateTime.now()), ...updatedMessages]
-        : updatedMessages;
+    final messagesWithSystem = updatedMessages.any((m) => m.role == 'system')
+        ? updatedMessages
+        : [AiMessage(role: 'system', content: kHealthSystemPrompt, timestamp: DateTime.now()), ...updatedMessages];
 
     final convToSend = AiConversation(
       id: widget.conversation.id,
@@ -508,6 +509,8 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   String _defaultProvider = 'openai';
   bool _testing = false;
   bool? _testOk;
+  bool _enableTools = true;
+  bool _fullAccess = false;
 
   @override
   void initState() {
@@ -520,7 +523,15 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     _model = TextEditingController();
     _maxTokens = TextEditingController(text: '${_settings.maxTokens}');
     _temperature = _settings.temperature;
+    _enableTools = _settings.enableTools;
     _bind(_activeProvider);
+    _loadFullAccess();
+  }
+
+  Future<void> _loadFullAccess() async {
+    await LocalStore.instance.init();
+    final value = LocalStore.instance.getBool(kAiFullAccessKey) == true;
+    if (mounted) setState(() => _fullAccess = value);
   }
 
   void _bind(String provider) {
@@ -550,6 +561,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     copy.defaultProvider = _defaultProvider;
     copy.maxTokens = (int.tryParse(_maxTokens.text.trim()) ?? 1000).clamp(1, 100000);
     copy.temperature = _temperature;
+    copy.enableTools = _enableTools;
     return copy;
   }
 
@@ -576,8 +588,10 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     final draft = _draftSettings();
+    await LocalStore.instance.setBool(kAiFullAccessKey, _fullAccess);
+    if (!mounted) return;
     setState(() {
       _settings = draft;
       _settings.defaultProvider = _defaultProvider;
@@ -602,7 +616,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
             children: [
               for (final p in kProviderKeys)
                 ChoiceChip(
-                  label: Text(p, style: const TextStyle(fontSize: 12)),
+                  label: Text(context.t('ai.providers.$p'), style: const TextStyle(fontSize: 12)),
                   selected: _activeProvider == p,
                   onSelected: (_) {
                     _bind(p);
@@ -684,6 +698,23 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
             label: _temperature.toStringAsFixed(2),
             activeColor: c.brand,
             onChanged: (v) => setState(() => _temperature = v),
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.t('ai.settings.tools'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
+            subtitle: Text(context.t('ai.settings.tools_desc'), style: TextStyle(fontSize: 11, color: c.textMuted)),
+            value: _enableTools,
+            activeThumbColor: c.brand,
+            onChanged: (v) => setState(() => _enableTools = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.t('ai.settings.full_access'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
+            subtitle: Text(context.t('ai.settings.full_access_desc'), style: TextStyle(fontSize: 11, color: c.textMuted)),
+            value: _fullAccess,
+            activeThumbColor: c.brand,
+            onChanged: (v) => setState(() => _fullAccess = v),
           ),
           const SizedBox(height: 8),
           Row(

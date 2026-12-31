@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="tile_label">Omni</string>
+    <string name="complication_label">Aufgaben</string>
+    <string name="log_title">Omni Protokoll</string>
+    <string name="log_hint">z. B. w 250, slp 7.5</string>
+    <string name="log_button">Erfassen</string>
+    <string name="voice_button">Sprache</string>
+    <string name="queued">In Warteschlange: %1$s</string>
+    <string name="voice_not_understood">Nicht verstanden</string>
+    <string name="voice_unavailable">Sprache nicht verfügbar</string>
+    <string name="water_preset">Wasser 250</string>
+    <string name="caffeine_preset">Koffein 95</string>
+    <string name="tasks_label">Aufgaben</string>
+    <string name="water_label">Wasser</string>
+    <string name="ml">ml</string>
+    <string name="no_data">Keine Daten</string>
+    <string name="queue_failed">Warteschlange fehlgeschlagen</string>
+    <string name="ok">OK</string>
+</resources>

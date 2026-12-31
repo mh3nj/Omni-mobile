@@ -1,20 +1,27 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/agent/omni_mcp.dart';
 import '../../core/i18n/app_localizations.dart';
+import '../../core/services/android_integration.dart';
 import '../../core/services/data_portability.dart';
 import '../../core/services/legacy_migration.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/storage/omni_data.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/omni_logo.dart';
+import '../ai/ai_chat_screen.dart';
 import '../body/body_map_screen.dart';
 import '../extra/extra_hub_screen.dart';
+import '../health/health_connect_service.dart';
 import '../home/home_screen.dart';
 import '../lifestyle/lifestyle_hub_screen.dart';
 import '../medical/medical_tools_screen.dart';
+import '../quick_log/quick_log_commands.dart';
 import '../quick_log/quick_log_sheet.dart';
 import '../settings/settings_screen.dart';
 import '../settings/theme_studio_screen.dart';
@@ -55,27 +62,169 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   ShellTab _tab = ShellTab.home;
   String? _selectedOrgan;
   int _dataVersion = 0;
   DateTime? _lastBackPressTime;
   Timer? _backupTimer;
+  bool _healthSyncing = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     omniDataRevision.addListener(_onDataRevision);
     _backupTimer = Timer.periodic(const Duration(minutes: 1), (_) => runAutoBackupIfDue());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await LocalStore.instance.init();
       await migrateLegacyStorage();
       await runAutoBackupIfDue();
+      await _autoStartMcpIfNeeded();
+      if (!mounted) return;
+      _bindNativeIntegration();
     });
+  }
+
+  Future<void> _autoStartMcpIfNeeded() async {
+    try {
+      if (LocalStore.instance.getBool('omni_ai_mcp_autostart') != true) return;
+      if (OmniMcpServer.instance.isRunning) return;
+      final port = int.tryParse(LocalStore.instance.getString('omni_ai_mcp_port') ?? '8765') ?? 8765;
+      final token = LocalStore.instance.getString('omni_ai_mcp_token') ?? '';
+      final lan = LocalStore.instance.getBool('omni_ai_mcp_lan') ?? false;
+      await OmniMcpServer.instance.start(port: port, token: token, allowLan: lan);
+    } catch (_) {}
+  }
+
+  void _bindNativeIntegration() {
+    AndroidIntegration.listen(_handleNativeLink);
+    AndroidIntegration.initialLink().then((link) {
+      if (link != null && mounted) _handleNativeLink(link);
+    });
+    _pushWidgetSummary();
+    _pushWearSummary();
+    _drainWearQueue();
+    _autoSyncHealth();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _drainWearQueue();
+      _autoSyncHealth();
+    }
+  }
+
+  Future<void> _drainWearQueue() async {
+    if (!AndroidIntegration.isSupported) return;
+    final items = await AndroidIntegration.drainWearQueue();
+    if (items.isEmpty) return;
+    var applied = 0;
+    for (final item in items) {
+      final cmd = item['cmd']?.toString() ?? '';
+      if (cmd.trim().isEmpty) continue;
+      final outcome = await executeQuickLogCommand(cmd, t: (key) => key);
+      if (outcome.ok) applied++;
+    }
+    if (applied > 0) {
+      omniDataRevision.value = omniDataRevision.value + 1;
+    }
+  }
+
+  Future<void> _autoSyncHealth() async {
+    if (!AndroidIntegration.isSupported || _healthSyncing) return;
+    _healthSyncing = true;
+    try {
+      final status = await AndroidIntegration.healthStatus();
+      if (status['status'] != 'available') return;
+      final granted = await AndroidIntegration.healthGranted();
+      if (granted.isEmpty) return;
+      await HealthConnectService.instance.sync();
+    } catch (_) {
+    } finally {
+      _healthSyncing = false;
+    }
+  }
+
+  Future<void> _pushWearSummary() async {
+    if (!AndroidIntegration.isSupported) return;
+    try {
+      var tasks = 0;
+      final raw = LocalStore.instance.getString('omni_core_v1');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded['tasks'] is List) {
+          for (final item in decoded['tasks'] as List) {
+            if (item is! Map) continue;
+            final deleted = item['deletedAt'];
+            final deletedFlag = deleted == true || (deleted is String && deleted.isNotEmpty);
+            final status = (item['status'] ?? '').toString().toLowerCase();
+            final done = item['done'] == true || item['completed'] == true || status == 'done' || status == 'completed';
+            if (!deletedFlag && !done) tasks++;
+          }
+        }
+      }
+      final today = OmniData.todayYmd(DateTime.now());
+      final water = LocalStore.instance
+          .getList('omni_water')
+          .where((e) => OmniData.entryDate(e) == today)
+          .fold<int>(0, (sum, e) => sum + OmniData.waterMl(e).round());
+      await AndroidIntegration.updateWearSummary(tasks: tasks, waterMl: water);
+    } catch (_) {}
+  }
+
+  void _handleNativeLink(String link) {
+    if (!mounted) return;
+    final action = link.split('/').first.toLowerCase();
+    switch (action) {
+      case 'quick-log':
+        _openQuickLog();
+        break;
+      case 'ai':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()));
+        break;
+      case 'body':
+        _goTab(ShellTab.body);
+        break;
+      case 'lifestyle':
+        _goTab(ShellTab.lifestyle);
+        break;
+      case 'medical':
+        _goTab(ShellTab.medical);
+        break;
+      case 'smart':
+        _goTab(ShellTab.smart);
+        break;
+      case 'extra':
+        _goTab(ShellTab.extra);
+        break;
+      case 'settings':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+        break;
+      default:
+        _goTab(ShellTab.home);
+    }
+  }
+
+  Future<void> _pushWidgetSummary() async {
+    try {
+      final today = OmniData.todayYmd(DateTime.now());
+      final water = LocalStore.instance
+          .getList('omni_water')
+          .where((e) => OmniData.entryDate(e) == today)
+          .fold<int>(0, (sum, e) => sum + OmniData.waterMl(e).round());
+      final sleepList = OmniData.sortedNewest(LocalStore.instance.getList('omni_sleep'));
+      final glucoseList = OmniData.sortedNewest(LocalStore.instance.getList('omni_glucose'));
+      final sleep = sleepList.isEmpty ? 0.0 : (OmniData.sleepHours(sleepList.first) ?? 0.0);
+      final glucose = glucoseList.isEmpty ? 0.0 : OmniData.glucoseMgDl(glucoseList.first).toDouble();
+      await AndroidIntegration.updateWidget(waterMl: water, sleepHours: sleep, glucoseMgDl: glucose);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     omniDataRevision.removeListener(_onDataRevision);
     _backupTimer?.cancel();
     super.dispose();
@@ -83,11 +232,15 @@ class _AppShellState extends State<AppShell> {
 
   void _onDataRevision() {
     if (mounted) setState(() => _dataVersion++);
+    _pushWidgetSummary();
+    _pushWearSummary();
   }
 
   Future<void> _openQuickLog() async {
     await showQuickLogSheet(context, onLogged: () {
       if (mounted) setState(() => _dataVersion++);
+      _pushWidgetSummary();
+      _pushWearSummary();
     });
   }
 

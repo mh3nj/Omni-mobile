@@ -98,7 +98,11 @@ class LocalSyncService {
           .postUrl(Uri.parse('http://$authority/sync'))
           .timeout(const Duration(seconds: 8));
       request.headers.contentType = ContentType.json;
-      request.add(utf8.encode(jsonEncode(localBundle)));
+      // Send an explicit Content-Length. Without it Dart uses chunked
+      // transfer encoding, which the desktop sync host does not parse.
+      final bodyBytes = utf8.encode(jsonEncode(localBundle));
+      request.contentLength = bodyBytes.length;
+      request.add(bodyBytes);
       final response = await request.close().timeout(const Duration(seconds: 25));
       final body = await response
           .transform(utf8.decoder)
@@ -141,6 +145,10 @@ class LocalSyncService {
       throw const LocalSyncException('host_timeout');
     } on SocketException {
       throw const LocalSyncException('host_unreachable');
+    } on HttpException {
+      throw const LocalSyncException('host_unreachable');
+    } on FormatException {
+      throw const LocalSyncException('invalid_bundle');
     } finally {
       client.close(force: true);
     }

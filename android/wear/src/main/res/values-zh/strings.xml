@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="tile_label">Omni</string>
+    <string name="complication_label">任务</string>
+    <string name="log_title">Omni 记录</string>
+    <string name="log_hint">例如 w 250, slp 7.5</string>
+    <string name="log_button">记录</string>
+    <string name="voice_button">语音</string>
+    <string name="queued">已排队：%1$s</string>
+    <string name="voice_not_understood">未听懂</string>
+    <string name="voice_unavailable">语音不可用</string>
+    <string name="water_preset">水 250</string>
+    <string name="caffeine_preset">咖啡因 95</string>
+    <string name="tasks_label">任务</string>
+    <string name="water_label">水</string>
+    <string name="ml">ml</string>
+    <string name="no_data">无数据</string>
+    <string name="queue_failed">排队失败</string>
+    <string name="ok">确定</string>
+</resources>

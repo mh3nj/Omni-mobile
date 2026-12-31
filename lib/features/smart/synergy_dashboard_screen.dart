@@ -100,25 +100,9 @@ class _SynergyDashboardScreenState extends State<SynergyDashboardScreen> {
   }
 
   Future<void> _printDossier(SynergySnapshot snap) async {
-    final rows = <Map<String, String>>[];
-    rows.add({'label': context.t('export_doc.summary'), 'value': snap.overallScore == null ? '—' : '${snap.overallScore}/100'});
-    rows.add({'label': context.t('synergy.oracle'), 'value': '${snap.dataCoverageCount}/${snap.dataCoverageTotal}'});
-    rows.add({'label': context.t('caffeine.today_caffeine'), 'value': '${snap.currentCaffeineMg} mg'});
-    rows.add({'label': context.t('caffeine.title'), 'value': '${context.t('caffeine.recommended_limit')}: ${snap.bedtimeCaffeineMg} mg @ ${snap.bedtimeHour}:00'});
-    for (final i in snap.insights) {
-      final title = _trOr(context, i.titleKey, i.title);
-      final body = _trOr(context, i.descKey, i.description);
-      rows.add({'label': title, 'value': body});
-    }
-    for (final w in snap.activeInteractions) {
-      final text = _trOr(context, w.ruleKey, w.fallbackText);
-      rows.add({'label': context.t('synergy.title'), 'value': '$text (${w.matchedItems.join(', ')})'});
-    }
-    for (final c in snap.correlations) {
-      final sum = _trOr(context, c.summaryKey, c.fallbackSummary);
-      rows.add({'label': '${c.metricA} ↔ ${c.metricB}', 'value': sum});
-    }
-    await printDossierPdf(context, title: context.t('export_doc.title'), rows: rows);
+    // Use the saved report settings (date range + selected trackers) and
+    // print the full clinical dossier with every recorded entry and timestamp.
+    await printClinicalDossier(context);
   }
 
   Widget _buildBanner(BuildContext context, SynergySnapshot snap) {

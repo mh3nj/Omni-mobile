@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/services/data_portability.dart';
+import '../../core/services/report_settings.dart';
 import '../../core/storage/local_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
@@ -31,8 +32,25 @@ class _ExportImportScreenState extends State<ExportImportScreen> {
 
   Future<void> _load() async {
     await LocalStore.instance.init();
-    final name = LocalStore.instance.getString('omni_user_name') ?? '';
-    if (mounted) setState(() => _userName.text = name);
+    final saved = await loadReportSettings();
+    if (!mounted) return;
+    setState(() {
+      _userName.text = saved.userName;
+      _from.text = saved.from;
+      _to.text = saved.to;
+      _selected
+        ..clear()
+        ..addAll(saved.groups);
+    });
+  }
+
+  Future<void> _persistReportSettings() {
+    return saveReportSettings(
+      from: _from.text,
+      to: _to.text,
+      groups: _selected,
+      userName: _userName.text,
+    );
   }
 
   @override
@@ -53,6 +71,7 @@ class _ExportImportScreenState extends State<ExportImportScreen> {
     );
     if (picked != null) {
       controller.text = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      await _persistReportSettings();
     }
   }
 
@@ -63,6 +82,7 @@ class _ExportImportScreenState extends State<ExportImportScreen> {
     }
     setState(() => _busy = true);
     try {
+      await _persistReportSettings();
       await exportToFile(
         context,
         format: format,
@@ -71,6 +91,22 @@ class _ExportImportScreenState extends State<ExportImportScreen> {
         to: _to.text.trim().isEmpty ? null : _to.text.trim(),
         userName: _userName.text.trim(),
       );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.t('common.error')}: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _printDossier() async {
+    if (_selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('common.select_at_least_one'))));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await _persistReportSettings();
+      if (mounted) await printClinicalDossier(context);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.t('common.error')}: $e')));
     } finally {
@@ -223,15 +259,20 @@ class _ExportImportScreenState extends State<ExportImportScreen> {
                     runSpacing: 8,
                     children: [
                       ElevatedButton.icon(
+                        onPressed: _busy ? null : _printDossier,
+                        icon: const Icon(Icons.print_outlined, size: 16),
+                        label: Text(context.t('synergy.print_dossier')),
+                      ),
+                      ElevatedButton.icon(
                         onPressed: _busy ? null : () => _export('clinical_pdf'),
                         icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
                         label: Text(context.t('export_formats.pdf')),
                       ),
-                      OutlinedButton.icon(onPressed: _busy ? null : () => _export('pdf'), icon: const Icon(Icons.picture_as_pdf_outlined, size: 16), label: const Text('PDF')),
+                      OutlinedButton.icon(onPressed: _busy ? null : () => _export('docx'), icon: const Icon(Icons.description_outlined, size: 16), label: Text(context.t('export_formats.docx'))),
+                      OutlinedButton.icon(onPressed: _busy ? null : () => _export('xlsx'), icon: const Icon(Icons.table_chart_outlined, size: 16), label: Text(context.t('export_formats.xlsx'))),
                       OutlinedButton.icon(onPressed: _busy ? null : () => _export('md'), icon: const Icon(Icons.article_outlined, size: 16), label: Text(context.t('export_formats.md'))),
-                      OutlinedButton.icon(onPressed: _busy ? null : () => _export('csv'), icon: const Icon(Icons.table_chart_outlined, size: 16), label: Text(context.t('export_formats.excel'))),
-                      OutlinedButton.icon(onPressed: _busy ? null : () => _export('word'), icon: const Icon(Icons.description_outlined, size: 16), label: Text(context.t('export_formats.word'))),
                       OutlinedButton.icon(onPressed: _busy ? null : () => _export('txt'), icon: const Icon(Icons.text_snippet_outlined, size: 16), label: Text(context.t('export_formats.txt'))),
+                      OutlinedButton.icon(onPressed: _busy ? null : () => _export('csv'), icon: const Icon(Icons.grid_on_outlined, size: 16), label: Text(context.t('export_formats.csv'))),
                       OutlinedButton.icon(onPressed: _busy ? null : () => _export('json'), icon: const Icon(Icons.data_object, size: 16), label: Text(context.t('export_formats.json'))),
                       OutlinedButton.icon(onPressed: _busy ? null : _copyJson, icon: const Icon(Icons.copy_outlined, size: 16), label: Text(context.t('cloud.export'))),
                     ],

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">오늘 요약</string>
+    <string name="widget_desc">오늘의 요약: 물, 수면, 혈당</string>
+    <string name="widget_water">물</string>
+    <string name="widget_sleep">수면</string>
+    <string name="widget_glucose">혈당</string>
+    <string name="widget_log">기록</string>
+    <string name="tile_label">빠른 기록</string>
+    <string name="shortcut_quick_log_short">빠른 기록</string>
+    <string name="shortcut_quick_log_long">물, 혈압 또는 습관 빠르게 기록</string>
+    <string name="shortcut_ai_short">AI 도우미</string>
+    <string name="shortcut_ai_long">AI 도우미와 대화하기</string>
+    <string name="shortcut_body_short">신체 지도</string>
+    <string name="shortcut_body_long">신체 지도 열기</string>
+    <string name="shortcut_settings_short">설정</string>
+    <string name="shortcut_settings_long">Omni 설정 열기</string>
+</resources>

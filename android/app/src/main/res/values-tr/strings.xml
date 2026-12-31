@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Bugünün özeti</string>
+    <string name="widget_desc">Bugünkü özetin: su, uyku ve glukoz</string>
+    <string name="widget_water">Su</string>
+    <string name="widget_sleep">Uyku</string>
+    <string name="widget_glucose">Glukoz</string>
+    <string name="widget_log">Kaydet</string>
+    <string name="tile_label">Hızlı kayıt</string>
+    <string name="shortcut_quick_log_short">Hızlı kayıt</string>
+    <string name="shortcut_quick_log_long">Su, tansiyon veya alışkanlığı hızlı kaydet</string>
+    <string name="shortcut_ai_short">Yapay zekâ asistanı</string>
+    <string name="shortcut_ai_long">Yapay zekâ asistanı ile sohbet et</string>
+    <string name="shortcut_body_short">Vücut haritası</string>
+    <string name="shortcut_body_long">Vücut haritasını aç</string>
+    <string name="shortcut_settings_short">Ayarlar</string>
+    <string name="shortcut_settings_long">Omni ayarlarını aç</string>
+</resources>

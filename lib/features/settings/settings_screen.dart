@@ -10,10 +10,12 @@ import '../../theme/app_colors.dart';
 import '../../theme/theme_controller.dart';
 import '../../widgets/omni_card.dart';
 import '../ai/ai_chat_screen.dart';
+import '../ai/ai_tools_screen.dart';
 import '../ai/ai_utils.dart';
 import '../trackers/cloud_backup_screen.dart';
 import '../trackers/local_backup_screen.dart';
 import 'export_import_screen.dart';
+import 'health_connect_screen.dart';
 import 'theme_studio_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -418,6 +420,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
+                  leading: Icon(Icons.print_outlined, color: c.brand),
+                  title: Text(context.t('synergy.print_dossier'), style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(context.t('intel.brief_subtitle'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.textMuted)),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExportImportScreen())),
+                ),
+                Divider(height: 1, color: c.border),
+                ListTile(
                   leading: Icon(Icons.import_export, color: c.brand),
                   title: Text(context.t('settings.export_data'), style: const TextStyle(fontSize: 13.5)),
                   subtitle: Text(context.t('export_formats.title'), style: TextStyle(fontSize: 11, color: c.textMuted)),
@@ -444,6 +454,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: Text(context.t('ai.settings.title'), style: const TextStyle(fontSize: 13.5)),
                   trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
                   onTap: _openAiSettings,
+                ),
+                Divider(height: 1, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.terminal_outlined, color: c.brand),
+                  title: Text(context.t('ai.tools.title'), style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(
+                    context.t('ai.tools.subtitle'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: c.textMuted),
+                  ),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiToolsScreen())),
+                ),
+                Divider(height: 1, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.health_and_safety_outlined, color: c.brand),
+                  title: Text(context.t('health.title'), style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(
+                    context.t('health.desc'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: c.textMuted),
+                  ),
+                  trailing: Icon(Icons.chevron_right, size: 18, color: c.textMuted),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthConnectScreen())),
                 ),
               ],
             ),

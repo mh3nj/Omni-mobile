@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="tile_label">Omni</string>
+    <string name="complication_label">کارها</string>
+    <string name="log_title">ثبت اومنی</string>
+    <string name="log_hint">مثلاً w 250، slp 7.5</string>
+    <string name="log_button">ثبت</string>
+    <string name="voice_button">صدا</string>
+    <string name="queued">در صف: %1$s</string>
+    <string name="voice_not_understood">متوجه نشدم</string>
+    <string name="voice_unavailable">صدا در دسترس نیست</string>
+    <string name="water_preset">آب ۲۵۰</string>
+    <string name="caffeine_preset">کافئین ۹۵</string>
+    <string name="tasks_label">کارها</string>
+    <string name="water_label">آب</string>
+    <string name="ml">میلی‌لیتر</string>
+    <string name="no_data">بدون داده</string>
+    <string name="queue_failed">صف ناموفق</string>
+    <string name="ok">باشه</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Today summary</string>
+    <string name="widget_desc">Your today summary: water, sleep and glucose</string>
+    <string name="widget_water">Water</string>
+    <string name="widget_sleep">Sleep</string>
+    <string name="widget_glucose">Glucose</string>
+    <string name="widget_log">Log</string>
+    <string name="tile_label">Quick Log</string>
+    <string name="shortcut_quick_log_short">Quick Log</string>
+    <string name="shortcut_quick_log_long">Log water, blood pressure or a habit fast</string>
+    <string name="shortcut_ai_short">AI Assistant</string>
+    <string name="shortcut_ai_long">Chat with your AI assistant</string>
+    <string name="shortcut_body_short">Body Map</string>
+    <string name="shortcut_body_long">Open the body map</string>
+    <string name="shortcut_settings_short">Settings</string>
+    <string name="shortcut_settings_long">Open Omni settings</string>
+</resources>

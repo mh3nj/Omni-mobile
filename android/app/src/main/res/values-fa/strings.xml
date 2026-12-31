@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">خلاصه امروز</string>
+    <string name="widget_desc">خلاصه امروز شما: آب، خواب و گلوکز</string>
+    <string name="widget_water">آب</string>
+    <string name="widget_sleep">خواب</string>
+    <string name="widget_glucose">گلوکز</string>
+    <string name="widget_log">ثبت</string>
+    <string name="tile_label">ثبت سریع</string>
+    <string name="shortcut_quick_log_short">ثبت سریع</string>
+    <string name="shortcut_quick_log_long">ثبت سریع آب، فشار خون یا عادت</string>
+    <string name="shortcut_ai_short">دستیار هوش مصنوعی</string>
+    <string name="shortcut_ai_long">گفتگو با دستیار هوش مصنوعی</string>
+    <string name="shortcut_body_short">نقشه بدن</string>
+    <string name="shortcut_body_long">باز کردن نقشه بدن</string>
+    <string name="shortcut_settings_short">تنظیمات</string>
+    <string name="shortcut_settings_long">باز کردن تنظیمات امنی</string>
+</resources>

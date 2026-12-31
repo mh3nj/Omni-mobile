@@ -109,8 +109,15 @@ class OmniSyncService {
     'omni_anatomy_sex',
     'omni_anatomy_quality',
     'omni_notifications_read',
+    'omni_reminders',
+    'omni_report_from',
+    'omni_report_to',
+    'omni_report_groups',
     'omni_ai_chats',
     'omni_ai_settings',
+    'omni_core_v1',
+    'omni_health_ingest_v1',
+    'omni_health_mapping',
   };
 
   /// Export current local SharedPreferences keys into an .omnivault JSON map.

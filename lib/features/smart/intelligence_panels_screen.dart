@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/i18n/app_localizations.dart';
+import '../../core/services/data_portability.dart';
 import '../../core/services/intelligence_engine.dart';
 import '../../core/storage/omni_data.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
 
 String _evTitle(BuildContext context, ReplayEvent ev) =>
-    (ev.titleKey == null ? ev.title : context.t(ev.titleKey!, ev.params)).trim();
+    (ev.titleKey == null ? ev.title : context.t(ev.titleKey!, ev.params))
+        .trim();
 
 String _evSummary(BuildContext context, ReplayEvent ev) {
   if (ev.category == 'food' && ev.params.containsKey('carbs')) {
@@ -16,15 +18,17 @@ String _evSummary(BuildContext context, ReplayEvent ev) {
     final kcal = ev.params['calories'] ?? '';
     final carbs = ev.params['carbs'] ?? '';
     final notes = ev.params['notes'] ?? '';
-    if (kcal.isNotEmpty) parts.add(context.t('intel.event_food_kcal', {'value': kcal}));
-    if (carbs.isNotEmpty) parts.add(context.t('intel.event_food_carbs', {'value': carbs}));
+    if (kcal.isNotEmpty)
+      parts.add(context.t('intel.event_food_kcal', {'value': kcal}));
+    if (carbs.isNotEmpty)
+      parts.add(context.t('intel.event_food_carbs', {'value': carbs}));
     if (notes.isNotEmpty) parts.add(notes);
     return parts.join(' · ');
   }
-  return ev.summaryKey == null ? ev.summary : context.t(ev.summaryKey!, ev.params);
+  return ev.summaryKey == null
+      ? ev.summary
+      : context.t(ev.summaryKey!, ev.params);
 }
-
-
 
 /// Three evidence-first offline intelligence panels ported from
 /// `IntelligencePanels.tsx`: 72h root-cause replay, N-of-1 experiments,
@@ -124,7 +128,10 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
             Text(
               context.t('intel.replay_empty_title'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary),
             ),
             const SizedBox(height: 6),
             Text(
@@ -141,7 +148,9 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
       (e) => e.id == _selectedId,
       orElse: () => _triggers.first,
     );
-    final replay = IntelligenceEngine.buildRootCauseReplay(_events, activeTrigger, windowHours: _windowHours);
+    final replay = IntelligenceEngine.buildRootCauseReplay(
+        _events, activeTrigger,
+        windowHours: _windowHours);
 
     final triggerList = OmniCard(
       child: Column(
@@ -152,10 +161,15 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
               Expanded(
                 child: Text(
                   context.t('intel.select_trigger').toUpperCase(),
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: c.textMuted),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                      color: c.textMuted),
                 ),
               ),
-              Text('${_triggers.length}', style: TextStyle(fontSize: 11, color: c.textMuted)),
+              Text('${_triggers.length}',
+                  style: TextStyle(fontSize: 11, color: c.textMuted)),
             ],
           ),
           const SizedBox(height: 10),
@@ -168,9 +182,12 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                 child: Container(
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
-                    color: activeTrigger.id == ev.id ? c.accentSoft : c.bgSecondary,
+                    color: activeTrigger.id == ev.id
+                        ? c.accentSoft
+                        : c.bgSecondary,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: activeTrigger.id == ev.id ? c.brand : c.border),
+                    border: Border.all(
+                        color: activeTrigger.id == ev.id ? c.brand : c.border),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +196,9 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                         width: 8,
                         height: 8,
                         margin: const EdgeInsets.only(top: 4),
-                        decoration: BoxDecoration(color: _severityColor(context, ev.severity), shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                            color: _severityColor(context, ev.severity),
+                            shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -193,12 +212,18 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                                     _evTitle(context, ev),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.textPrimary),
                                   ),
                                 ),
                                 Text(
-                                  ev.isoDate.length >= 10 ? ev.isoDate.substring(5, 10) : '',
-                                  style: TextStyle(fontSize: 10, color: c.textMuted),
+                                  ev.isoDate.length >= 10
+                                      ? ev.isoDate.substring(5, 10)
+                                      : '',
+                                  style: TextStyle(
+                                      fontSize: 10, color: c.textMuted),
                                 ),
                               ],
                             ),
@@ -207,7 +232,8 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                                 _evSummary(context, ev),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, color: c.textSecondary),
+                                style: TextStyle(
+                                    fontSize: 11, color: c.textSecondary),
                               ),
                           ],
                         ),
@@ -236,7 +262,10 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                   children: [
                     Text(
                       context.t('intel.replay_title'),
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary),
                     ),
                     Text(
                       '${_evTitle(context, activeTrigger)} · ${activeTrigger.isoDate.length >= 16 ? activeTrigger.isoDate.substring(0, 16).replaceFirst('T', ' ') : activeTrigger.isoDate}',
@@ -256,18 +285,21 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                 GestureDetector(
                   onTap: () => setState(() => _windowHours = hrs),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: _windowHours == hrs ? c.brand : c.bgSecondary,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _windowHours == hrs ? c.brand : c.border),
+                      border: Border.all(
+                          color: _windowHours == hrs ? c.brand : c.border),
                     ),
                     child: Text(
                       '${hrs}h',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: _windowHours == hrs ? c.brandInk : c.textSecondary,
+                        color:
+                            _windowHours == hrs ? c.brandInk : c.textSecondary,
                       ),
                     ),
                   ),
@@ -278,11 +310,21 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
           LayoutBuilder(builder: (context, constraints) {
             final width = (constraints.maxWidth - 8) / 2;
             final items = [
-              {'label': context.t('intel.stat_caffeine'), 'value': '${summary.caffeineMg.round()} mg', 'icon': Icons.local_cafe_outlined},
-              {'label': context.t('intel.stat_water'), 'value': '${summary.waterMl.round()} ml', 'icon': Icons.local_drink_outlined},
+              {
+                'label': context.t('intel.stat_caffeine'),
+                'value': '${summary.caffeineMg.round()} mg',
+                'icon': Icons.local_cafe_outlined
+              },
+              {
+                'label': context.t('intel.stat_water'),
+                'value': '${summary.waterMl.round()} ml',
+                'icon': Icons.local_drink_outlined
+              },
               {
                 'label': context.t('intel.stat_sleep'),
-                'value': summary.avgSleepHours != null ? '${summary.avgSleepHours} h' : '—',
+                'value': summary.avgSleepHours != null
+                    ? '${summary.avgSleepHours} h'
+                    : '—',
                 'icon': Icons.bedtime_outlined,
               },
               {
@@ -309,12 +351,16 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                       children: [
                         Row(
                           children: [
-                            Icon(item['icon'] as IconData, size: 13, color: c.brand),
+                            Icon(item['icon'] as IconData,
+                                size: 13, color: c.brand),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 item['label'] as String,
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: c.textMuted),
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textMuted),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -323,7 +369,10 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                         const SizedBox(height: 3),
                         Text(
                           item['value'] as String,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary),
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: c.textPrimary),
                         ),
                       ],
                     ),
@@ -338,7 +387,8 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.borderMedium, style: BorderStyle.solid),
+                border:
+                    Border.all(color: c.borderMedium, style: BorderStyle.solid),
               ),
               child: Text(
                 context.t('intel.replay_none_in_window'),
@@ -364,15 +414,23 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(6)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(6)),
                         child: Text(
-                          _relativeOffset(replay.trigger.timestampMs, ev.timestampMs),
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: c.textSecondary),
+                          _relativeOffset(
+                              replay.trigger.timestampMs, ev.timestampMs),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: c.textSecondary),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Icon(_categoryIcon(ev.category), size: 14, color: c.brand),
+                      Icon(_categoryIcon(ev.category),
+                          size: 14, color: c.brand),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
@@ -382,14 +440,18 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                               _evTitle(context, ev),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textPrimary),
                             ),
                             if (_evSummary(context, ev).isNotEmpty)
                               Text(
                                 _evSummary(context, ev),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, color: c.textSecondary),
+                                style: TextStyle(
+                                    fontSize: 11, color: c.textSecondary),
                               ),
                           ],
                         ),
@@ -398,7 +460,8 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                         GestureDetector(
                           onTap: () => widget.onNavigateOrgan!(ev.organId),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
                               color: c.surface,
                               borderRadius: BorderRadius.circular(6),
@@ -406,7 +469,10 @@ class _RootCauseReplayPanelState extends State<RootCauseReplayPanel> {
                             ),
                             child: Text(
                               context.t('organs.${ev.organId}'),
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c.textSecondary),
+                              style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textSecondary),
                             ),
                           ),
                         ),
@@ -538,10 +604,14 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (!_loaded) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator()));
+      return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Center(child: CircularProgressIndicator()));
     }
     final today = OmniData.todayYmd();
-    final evaluations = _experiments.map((e) => IntelligenceEngine.evaluateExperiment(e, today)).toList();
+    final evaluations = _experiments
+        .map((e) => IntelligenceEngine.evaluateExperiment(e, today))
+        .toList();
 
     final header = OmniCard(
       child: Column(
@@ -557,10 +627,14 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                   children: [
                     Text(
                       context.t('intel.exp_title'),
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary),
                     ),
                     const SizedBox(height: 2),
-                    Text(context.t('intel.exp_subtitle'), style: TextStyle(fontSize: 11.5, color: c.textMuted)),
+                    Text(context.t('intel.exp_subtitle'),
+                        style: TextStyle(fontSize: 11.5, color: c.textMuted)),
                   ],
                 ),
               ),
@@ -573,9 +647,13 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
             children: [
               ElevatedButton(
                 onPressed: () => setState(() => _showForm = !_showForm),
-                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
+                style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10)),
                 child: Text(
-                  _showForm ? context.t('common.cancel') : '+ ${context.t('intel.exp_new')}',
+                  _showForm
+                      ? context.t('common.cancel')
+                      : '+ ${context.t('intel.exp_new')}',
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
@@ -588,10 +666,16 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                     goalDirection: tpl.goalDirection,
                     durationDays: tpl.durationDays,
                   ),
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                  style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10)),
                   child: Text(
-                    context.t('intel.exp_template_button', {'title': context.t(tpl.titleKey), 'days': '${tpl.durationDays}'}),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                    context.t('intel.exp_template_button', {
+                      'title': context.t(tpl.titleKey),
+                      'days': '${tpl.durationDays}'
+                    }),
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w600),
                   ),
                 ),
             ],
@@ -631,14 +715,17 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                       for (final entry in kExperimentMetricMeta.entries)
                         DropdownMenuItem(
                           value: entry.key,
-                          child: Text('${context.t('intel.metric_${entry.key}')} (${entry.value.unit})', style: const TextStyle(fontSize: 12)),
+                          child: Text(
+                              '${context.t('intel.metric_${entry.key}')} (${entry.value.unit})',
+                              style: const TextStyle(fontSize: 12)),
                         ),
                     ],
                     onChanged: (v) {
                       if (v == null) return;
                       setState(() {
                         _metric = v;
-                        _goalDirection = kExperimentMetricMeta[v]?.defaultGoal ?? 'higher';
+                        _goalDirection =
+                            kExperimentMetricMeta[v]?.defaultGoal ?? 'higher';
                       });
                     },
                   ),
@@ -653,14 +740,19 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                           items: [
                             DropdownMenuItem(
                               value: 'higher',
-                              child: Text(context.t('intel.exp_goal_higher'), style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
+                              child: Text(context.t('intel.exp_goal_higher'),
+                                  style: const TextStyle(fontSize: 12),
+                                  overflow: TextOverflow.ellipsis),
                             ),
                             DropdownMenuItem(
                               value: 'lower',
-                              child: Text(context.t('intel.exp_goal_lower'), style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
+                              child: Text(context.t('intel.exp_goal_lower'),
+                                  style: const TextStyle(fontSize: 12),
+                                  overflow: TextOverflow.ellipsis),
                             ),
                           ],
-                          onChanged: (v) => setState(() => _goalDirection = v ?? 'higher'),
+                          onChanged: (v) =>
+                              setState(() => _goalDirection = v ?? 'higher'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -669,7 +761,8 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                         child: TextField(
                           controller: _durationController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(isDense: true, suffixText: 'd'),
+                          decoration: const InputDecoration(
+                              isDense: true, suffixText: 'd'),
                         ),
                       ),
                     ],
@@ -679,7 +772,8 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                     alignment: Alignment.centerRight,
                     child: ElevatedButton(
                       onPressed: () {
-                        final days = int.tryParse(_durationController.text.trim()) ?? 14;
+                        final days =
+                            int.tryParse(_durationController.text.trim()) ?? 14;
                         _createExperiment(
                           title: _titleController.text,
                           hypothesis: _hypothesisController.text,
@@ -728,7 +822,8 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
             spacing: 12,
             runSpacing: 12,
             children: [
-              for (final ev in evaluations) SizedBox(width: width, child: _buildEvalCard(context, ev)),
+              for (final ev in evaluations)
+                SizedBox(width: width, child: _buildEvalCard(context, ev)),
             ],
           );
         }),
@@ -768,7 +863,10 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                   children: [
                     Text(
                       ev.experiment.title,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -786,14 +884,18 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                 ),
                 child: Text(
                   context.t('intel.verdict_${ev.verdict}'),
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: verdictColor),
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: verdictColor),
                 ),
               ),
             ],
           ),
           if (ev.experiment.hypothesis.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(ev.experiment.hypothesis, style: TextStyle(fontSize: 12, color: c.textSecondary)),
+            Text(ev.experiment.hypothesis,
+                style: TextStyle(fontSize: 12, color: c.textSecondary)),
           ],
           const SizedBox(height: 12),
           Row(
@@ -804,7 +906,8 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                   style: TextStyle(fontSize: 10.5, color: c.textMuted),
                 ),
               ),
-              Text('${ev.progressPct}%', style: TextStyle(fontSize: 10.5, color: c.textMuted)),
+              Text('${ev.progressPct}%',
+                  style: TextStyle(fontSize: 10.5, color: c.textMuted)),
             ],
           ),
           const SizedBox(height: 4),
@@ -824,7 +927,9 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                 child: _evalStat(
                   context,
                   '${context.t('intel.exp_baseline')} (n=${ev.baselineCount})',
-                  ev.baselineMean != null ? '${ev.baselineMean}${ev.unit}' : '—',
+                  ev.baselineMean != null
+                      ? '${ev.baselineMean}${ev.unit}'
+                      : '—',
                   c.textPrimary,
                 ),
               ),
@@ -861,10 +966,16 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
               ),
               OutlinedButton(
                 onPressed: () => _toggleComplete(ev.experiment.id),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), minimumSize: Size.zero),
+                style: OutlinedButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero),
                 child: Text(
-                  isDone ? context.t('intel.exp_reopen') : context.t('intel.exp_finish'),
-                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+                  isDone
+                      ? context.t('intel.exp_reopen')
+                      : context.t('intel.exp_finish'),
+                  style: const TextStyle(
+                      fontSize: 10.5, fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(width: 6),
@@ -872,7 +983,8 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
                 onTap: () => _removeExperiment(ev.experiment.id),
                 child: Padding(
                   padding: const EdgeInsets.all(6),
-                  child: Icon(Icons.delete_outline, size: 17, color: c.statusBad),
+                  child:
+                      Icon(Icons.delete_outline, size: 17, color: c.statusBad),
                 ),
               ),
             ],
@@ -882,7 +994,8 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
     );
   }
 
-  Widget _evalStat(BuildContext context, String label, String value, Color valueColor) {
+  Widget _evalStat(
+      BuildContext context, String label, String value, Color valueColor) {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.all(10),
@@ -894,9 +1007,16 @@ class _ExperimentsPanelState extends State<ExperimentsPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: c.textMuted)),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, color: c.textMuted)),
           const SizedBox(height: 3),
-          Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: valueColor)),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: valueColor)),
         ],
       ),
     );
@@ -936,13 +1056,19 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(context.t('intel.lab_title'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('intel.lab_title'),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary)),
                     const SizedBox(height: 2),
-                    Text(context.t('intel.lab_subtitle'), style: TextStyle(fontSize: 11.5, color: c.textMuted)),
+                    Text(context.t('intel.lab_subtitle'),
+                        style: TextStyle(fontSize: 11.5, color: c.textMuted)),
                   ],
                 ),
               ),
-              Text('${brief.labDrifts.length}', style: TextStyle(fontSize: 11, color: c.textMuted)),
+              Text('${brief.labDrifts.length}',
+                  style: TextStyle(fontSize: 11, color: c.textMuted)),
             ],
           ),
           const SizedBox(height: 12),
@@ -982,7 +1108,10 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                                 Flexible(
                                   child: Text(
                                     m.testName,
-                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.textPrimary),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -996,17 +1125,28 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                               children: [
                                 Text(
                                   '${m.latestValue.toStringAsFixed(m.latestValue == m.latestValue.roundToDouble() ? 0 : 1)} ${m.unit}',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary),
                                 ),
                                 if (m.slopePerMonth != null)
                                   Text(
                                     '${m.slopePerMonth! >= 0 ? '+' : ''}${m.slopePerMonth} ${m.unit}/mo',
-                                    style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                                    style: TextStyle(
+                                        fontSize: 11.5, color: c.textSecondary),
                                   ),
                                 if (m.projectedDaysToBoundary != null)
                                   Text(
                                     '~${m.projectedDaysToBoundary}d → ${m.boundarySide}',
-                                    style: TextStyle(fontSize: 11.5, color: c.statusWarn),
+                                    style: TextStyle(
+                                        fontSize: 11.5, color: c.statusWarn),
+                                  ),
+                                if (m.points.isNotEmpty)
+                                  Text(
+                                    '${context.t('export_doc.date')}: ${m.points.last.date}',
+                                    style: TextStyle(
+                                        fontSize: 10.5, color: c.textMuted),
                                   ),
                               ],
                             ),
@@ -1017,7 +1157,8 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                       SizedBox(
                         width: 84,
                         height: 30,
-                        child: CustomPaint(painter: _DriftSparklinePainter(m, c)),
+                        child:
+                            CustomPaint(painter: _DriftSparklinePainter(m, c)),
                       ),
                     ],
                   ),
@@ -1039,9 +1180,14 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(context.t('intel.brief_title'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    Text(context.t('intel.brief_title'),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary)),
                     const SizedBox(height: 2),
-                    Text(context.t('intel.brief_subtitle'), style: TextStyle(fontSize: 11.5, color: c.textMuted)),
+                    Text(context.t('intel.brief_subtitle'),
+                        style: TextStyle(fontSize: 11.5, color: c.textMuted)),
                   ],
                 ),
               ),
@@ -1054,13 +1200,105 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                     if (mounted) setState(() => _copied = false);
                   });
                 },
-                icon: Icon(_copied ? Icons.check : Icons.copy_outlined, size: 14),
-                label: Text(_copied ? context.t('common.copied') : context.t('common.copy'), style: const TextStyle(fontSize: 11)),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), minimumSize: Size.zero),
+                icon:
+                    Icon(_copied ? Icons.check : Icons.copy_outlined, size: 14),
+                label: Text(
+                    _copied
+                        ? context.t('common.copied')
+                        : context.t('common.copy'),
+                    style: const TextStyle(fontSize: 11)),
+                style: OutlinedButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                try {
+                  await printClinicalDossier(context);
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('${context.t('common.error')}: $e')));
+                }
+              },
+              icon: const Icon(Icons.print_outlined, size: 16),
+              label: Text(context.t('synergy.print_dossier'),
+                  style: const TextStyle(fontSize: 12.5)),
+            ),
+          ),
           const SizedBox(height: 12),
+          if (brief.synergyAlerts.isNotEmpty) ...[
+            _briefSection(
+              context,
+              context.t('intel.brief_alerts'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final a in brief.synergyAlerts)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 7),
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: (a['category'] == 'critical'
+                                ? c.statusBad
+                                : c.statusWarn)
+                            .withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: (a['category'] == 'critical'
+                                  ? c.statusBad
+                                  : c.statusWarn)
+                              .withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${(a['category'] ?? 'warning').toString().toUpperCase()} · ${a['title']}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary),
+                          ),
+                          if ((a['description'] ?? '')
+                              .toString()
+                              .isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(a['description']!,
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.3,
+                                    color: c.textSecondary)),
+                          ],
+                          if ((a['action'] ?? '').toString().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                                '${context.t('synergy.protocol')}: ${a['action']}',
+                                style: TextStyle(
+                                    fontSize: 11, height: 1.3, color: c.brand)),
+                          ],
+                          if ((a['at'] ?? '').toString().isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(a['at']!,
+                                style: TextStyle(
+                                    fontSize: 10, color: c.textMuted)),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (brief.vitals.isNotEmpty) ...[
             _briefSection(
               context,
@@ -1076,8 +1314,11 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                         style: TextStyle(fontSize: 12, color: c.textSecondary),
                         children: [
                           TextSpan(
-                            text: v['value'],
-                            style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary),
+                            text:
+                                '${v['value']}${(v['at'] ?? '').toString().isNotEmpty ? ' (${v['at']})' : ''}',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary),
                           ),
                         ],
                       ),
@@ -1097,15 +1338,115 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                 children: [
                   for (final m in brief.activeMeds)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: c.surface,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: c.border),
                       ),
                       child: Text(
-                        '${m['name']}${(m['dosage'] ?? '').isNotEmpty ? ' · ${m['dosage']}' : ''}',
+                        '${m['name']}${(m['dosage'] ?? '').isNotEmpty ? ' · ${m['dosage']}' : ''}${(m['at'] ?? '').toString().isNotEmpty ? ' · ${m['at']}' : ''}',
                         style: TextStyle(fontSize: 11, color: c.textPrimary),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (brief.organSummaries.isNotEmpty) ...[
+            _briefSection(
+              context,
+              context.t('intel.brief_organs'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final os in brief.organSummaries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text.rich(
+                        TextSpan(
+                          text: '${os['label']}: ',
+                          style:
+                              TextStyle(fontSize: 11.5, color: c.textSecondary),
+                          children: [
+                            TextSpan(
+                              text:
+                                  '${os['detail']}${(os['at'] ?? '').toString().isNotEmpty ? ' · ${os['at']}' : ''}',
+                              style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (brief.drugCautions.isNotEmpty) ...[
+            _briefSection(
+              context,
+              context.t('intel.brief_cautions'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final caution in brief.drugCautions)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('• $caution',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.3,
+                              color: c.textSecondary)),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (brief.correlations.isNotEmpty) ...[
+            _briefSection(
+              context,
+              context.t('intel.brief_correlations'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final corr in brief.correlations)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '${corr['label']}: ${corr['delta']}${(corr['summary'] ?? '').toString().isNotEmpty ? ' · ${corr['summary']}' : ''}${(corr['at'] ?? '').toString().isNotEmpty ? ' (${corr['at']})' : ''}',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.3,
+                            color: c.textSecondary),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (brief.experiments.isNotEmpty) ...[
+            _briefSection(
+              context,
+              context.t('intel.brief_experiments'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final exp in brief.experiments)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '${exp['title']}: ${exp['verdict']} (${exp['deltaText']})${(exp['startDate'] ?? '').toString().isNotEmpty ? ' · ${exp['startDate']}' : ''}',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.3,
+                            color: c.textSecondary),
                       ),
                     ),
                 ],
@@ -1126,7 +1467,11 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
               children: [
                 Text(
                   context.t('intel.brief_questions').toUpperCase(),
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: c.brand),
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                      color: c.brand),
                 ),
                 const SizedBox(height: 6),
                 for (var i = 0; i < brief.suggestedQuestions.length; i++)
@@ -1134,7 +1479,8 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       '${i + 1}. ${brief.suggestedQuestions[i]}',
-                      style: TextStyle(fontSize: 12, height: 1.35, color: c.textPrimary),
+                      style: TextStyle(
+                          fontSize: 12, height: 1.35, color: c.textPrimary),
                     ),
                   ),
               ],
@@ -1180,7 +1526,11 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
         children: [
           Text(
             title.toUpperCase(),
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: c.textMuted),
+            style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: c.textMuted),
           ),
           const SizedBox(height: 6),
           child,
@@ -1196,7 +1546,8 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
     if (status == 'out_of_range') {
       color = c.statusBad;
       label = context.t('intel.lab_out');
-    } else if (status == 'drifting_toward_high' || status == 'drifting_toward_low') {
+    } else if (status == 'drifting_toward_high' ||
+        status == 'drifting_toward_low') {
       color = c.statusWarn;
       label = context.t('intel.lab_drifting');
     } else {
@@ -1205,8 +1556,12 @@ class _LabDriftBriefPanelState extends State<LabDriftBriefPanel> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: color)),
+      decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(20)),
+      child: Text(label,
+          style: TextStyle(
+              fontSize: 9.5, fontWeight: FontWeight.w700, color: color)),
     );
   }
 }
@@ -1222,15 +1577,19 @@ class _DriftSparklinePainter extends CustomPainter {
     final vals = marker.points.map((p) => p.value).toList();
     var min = vals.reduce((a, b) => a < b ? a : b);
     var max = vals.reduce((a, b) => a > b ? a : b);
-    if (marker.normalMin != null && marker.normalMin! < min) min = marker.normalMin!;
-    if (marker.normalMax != null && marker.normalMax! > max) max = marker.normalMax!;
+    if (marker.normalMin != null && marker.normalMin! < min)
+      min = marker.normalMin!;
+    if (marker.normalMax != null && marker.normalMax! > max)
+      max = marker.normalMax!;
     final span = (max - min).abs() < 0.01 ? 0.01 : (max - min);
     final w = size.width;
     final h = size.height;
     const pad = 4.0;
 
     if (marker.normalMax != null) {
-      final y = pad + (h - pad * 2) - ((marker.normalMax! - min) / span) * (h - pad * 2);
+      final y = pad +
+          (h - pad * 2) -
+          ((marker.normalMax! - min) / span) * (h - pad * 2);
       final paint = Paint()
         ..color = colors.borderMedium
         ..strokeWidth = 1;
@@ -1242,7 +1601,8 @@ class _DriftSparklinePainter extends CustomPainter {
     final Color stroke;
     if (marker.status == 'out_of_range') {
       stroke = colors.statusBad;
-    } else if (marker.status == 'drifting_toward_high' || marker.status == 'drifting_toward_low') {
+    } else if (marker.status == 'drifting_toward_high' ||
+        marker.status == 'drifting_toward_low') {
       stroke = colors.statusWarn;
     } else {
       stroke = colors.brand;
@@ -1252,7 +1612,9 @@ class _DriftSparklinePainter extends CustomPainter {
     Offset? last;
     for (var i = 0; i < marker.points.length; i++) {
       final x = pad + (i / (marker.points.length - 1)) * (w - pad * 2);
-      final y = pad + (h - pad * 2) - ((marker.points[i].value - min) / span) * (h - pad * 2);
+      final y = pad +
+          (h - pad * 2) -
+          ((marker.points[i].value - min) / span) * (h - pad * 2);
       if (i == 0) {
         path.moveTo(x, y);
       } else {

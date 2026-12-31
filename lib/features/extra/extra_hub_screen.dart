@@ -4,9 +4,11 @@ import '../../core/i18n/app_localizations.dart';
 import '../../core/models/tools.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import '../../widgets/tracker_page.dart';
 import '../ai/ai_chat_screen.dart';
 import '../trackers/notification_center_screen.dart';
 import '../trackers/placeholder_tracker_screen.dart';
+import '../trackers/reminders_screen.dart';
 import '../trackers/smart_alerts_screen.dart';
 import '../trackers/sync_vault_center_screen.dart';
 import '../trackers/voice_log_screen.dart';
@@ -117,10 +119,10 @@ class ExtraHubScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => switch (tool.id) {
-                        'voice' => const VoiceLogScreen(),
+                        'voice' => trackerPage(context, const VoiceLogScreen()),
                         'alerts' => const SmartAlertsScreen(),
                         'notifications' => const NotificationCenterScreen(),
-                        'reminders' => const NotificationCenterScreen(),
+                        'reminders' => const RemindersScreen(),
                         'syncvault' => const SyncVaultCenterScreen(),
                         _ => PlaceholderTrackerScreen(titleKey: tool.labelKey, icon: tool.icon),
                       },

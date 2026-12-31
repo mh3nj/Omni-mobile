@@ -45,9 +45,19 @@ class OmniApp extends StatelessWidget {
                 // Belt-and-suspenders RTL: also drive Directionality
                 // explicitly from our own controller so text direction
                 // never depends on locale-resolution edge cases.
+                final baseTheme = Theme.of(context);
                 return Directionality(
                   textDirection: localeController.textDirection,
-                  child: child ?? const SizedBox.shrink(),
+                  child: Theme(
+                    data: baseTheme.copyWith(
+                      textTheme: baseTheme.textTheme.apply(decoration: TextDecoration.none),
+                      primaryTextTheme: baseTheme.primaryTextTheme.apply(decoration: TextDecoration.none),
+                    ),
+                    child: DefaultTextStyle.merge(
+                      style: const TextStyle(decoration: TextDecoration.none),
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
                 );
               },
               home: const AppShell(),

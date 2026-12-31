@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">ملخص اليوم</string>
+    <string name="widget_desc">ملخصك اليومي: الماء والنوم والجلوكوز</string>
+    <string name="widget_water">الماء</string>
+    <string name="widget_sleep">النوم</string>
+    <string name="widget_glucose">الجلوكوز</string>
+    <string name="widget_log">سجل</string>
+    <string name="tile_label">تسجيل سريع</string>
+    <string name="shortcut_quick_log_short">تسجيل سريع</string>
+    <string name="shortcut_quick_log_long">سجل الماء أو الضغط أو العادة بسرعة</string>
+    <string name="shortcut_ai_short">مساعد الذكاء الاصطناعي</string>
+    <string name="shortcut_ai_long">تحدث مع مساعد الذكاء الاصطناعي</string>
+    <string name="shortcut_body_short">خريطة الجسم</string>
+    <string name="shortcut_body_long">افتح خريطة الجسم</string>
+    <string name="shortcut_settings_short">الإعدادات</string>
+    <string name="shortcut_settings_long">افتح إعدادات Omni</string>
+</resources>

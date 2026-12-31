@@ -27,15 +27,17 @@ dependencies:
 
   # HTTP client for AI chat providers
   http: ^1.2.1
+  bidi: ^2.0.13
+  crypto: ^3.0.3
+  ffi: ^2.1.0
 
-  # 3D model viewer for GLB anatomy (parity with desktop/web Three.js viewer)
-  model_viewer_plus: ^1.10.0
   image_picker: ^1.2.4
   path_provider: ^2.1.6
   share_plus: ^13.3.1
   file_picker: ^13.6.3
   printing: ^5.16.0
   pdf: ^3.14.0
+  archive: ^4.8.0
   google_sign_in: 6.2.1
   speech_to_text: ^7.5.0
   record: ^7.2.0
@@ -51,11 +53,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/
+    - assets/fonts/
     - assets/anatomy/
-    - assets/models/
-    - assets/models/female/
-    - assets/models/male/
-    - assets/draco/
     - assets/licenses/
 
 # Run `dart run flutter_launcher_icons` after `flutter pub get` to

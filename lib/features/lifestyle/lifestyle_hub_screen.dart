@@ -4,6 +4,7 @@ import '../../core/i18n/app_localizations.dart';
 import '../../core/models/tools.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import '../../widgets/tracker_page.dart';
 import '../trackers/anti_stress_hub_screen.dart';
 import '../trackers/barbershop_tracker_screen.dart';
 import '../trackers/bone_cracking_screen.dart';
@@ -49,7 +50,7 @@ class LifestyleHubScreen extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(22),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HabitTrackerScreen())),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => trackerPage(context, const HabitTrackerScreen()))),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
@@ -138,16 +139,16 @@ class _ToolGroupGrid extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => switch (tool.id) {
-                        'caffeine' => const CaffeineTrackerScreen(),
-                        'saltsugar' => const SaltSugarTrackerScreen(),
-                        'hygiene' => const HygieneTrackerScreen(),
-                        'barber' => const BarbershopTrackerScreen(),
-                        'memory' => const ForgetfulnessTrackerScreen(),
-                        'stress' => const AntiStressHubScreen(),
-                        'hands' => const HandTherapyScreen(),
-                        'hair' => const HairCheckerScreen(),
-                        'bones' => const BoneCrackingScreen(),
-                        'growth' => const GrowthTrackerScreen(),
+                        'caffeine' => trackerPage(context, const CaffeineTrackerScreen()),
+                        'saltsugar' => trackerPage(context, const SaltSugarTrackerScreen()),
+                        'hygiene' => trackerPage(context, const HygieneTrackerScreen()),
+                        'barber' => trackerPage(context, const BarbershopTrackerScreen()),
+                        'memory' => trackerPage(context, const ForgetfulnessTrackerScreen()),
+                        'stress' => trackerPage(context, const AntiStressHubScreen()),
+                        'hands' => trackerPage(context, const HandTherapyScreen()),
+                        'hair' => trackerPage(context, const HairCheckerScreen()),
+                        'bones' => trackerPage(context, const BoneCrackingScreen()),
+                        'growth' => trackerPage(context, const GrowthTrackerScreen()),
                         _ => PlaceholderTrackerScreen(titleKey: tool.labelKey, icon: tool.icon),
                       },
                     ),

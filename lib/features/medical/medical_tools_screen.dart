@@ -4,6 +4,7 @@ import '../../core/i18n/app_localizations.dart';
 import '../../core/models/tools.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
+import '../../widgets/tracker_page.dart';
 import '../trackers/cloud_backup_screen.dart';
 import '../trackers/doctor_appointments_screen.dart';
 import '../trackers/foot_diary_screen.dart';
@@ -77,13 +78,13 @@ class _ToolGroup extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => switch (tool.id) {
-                        'pill' => const PillTrackerScreen(),
-                        'doctor' => const DoctorAppointmentsScreen(),
-                        'labs' => const LabResultsScreen(),
-                        'insulin' => const InsulinRotatorScreen(),
-                        'foot' => const FootDiaryScreen(),
-                        'cloud' => const CloudBackupScreen(),
-                        'localbackup' => const LocalBackupScreen(),
+                        'pill' => trackerPage(context, const PillTrackerScreen()),
+                        'doctor' => trackerPage(context, const DoctorAppointmentsScreen()),
+                        'labs' => trackerPage(context, const LabResultsScreen()),
+                        'insulin' => trackerPage(context, const InsulinRotatorScreen()),
+                        'foot' => trackerPage(context, const FootDiaryScreen()),
+                        'cloud' => trackerPage(context, const CloudBackupScreen()),
+                        'localbackup' => trackerPage(context, const LocalBackupScreen()),
                         _ => PlaceholderTrackerScreen(titleKey: tool.labelKey, icon: tool.icon),
                       },
                     ),

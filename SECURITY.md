@@ -1,57 +1,37 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 2.0.x   | :white_check_mark: |
-| < 2.0   | :x:                |
+| Version | Supported |
+| --- | --- |
+| 3.1.x | Yes |
+| 3.0.x | No |
+| < 3.0 | No |
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-If you discover a security vulnerability within Omni, please send an email to [INSERT EMAIL]. All security vulnerabilities will be promptly addressed.
+Do not open a public issue for a security problem. Use the private vulnerability reporting form in the repository Security tab, or contact the maintainers directly through GitHub.
 
-**Please do not report security vulnerabilities through public GitHub issues.**
+Include these details when possible:
 
-### What to include
+- A description of the issue and its impact
+- The affected file, version, or commit
+- Steps to reproduce the issue
+- A proof of concept or sample input
+- Any configuration needed to trigger it
 
-When reporting a vulnerability, please include:
+You can expect an acknowledgment within 48 hours, an assessment after that, and a coordinated disclosure once a fix is ready.
 
-- Type of issue (e.g., buffer overflow, SQL injection, cross-site scripting, etc.)
-- Full paths of source file(s) related to the manifestation of the issue
-- The location of the affected source code (tag/branch/commit or direct URL)
-- Any special configuration required to reproduce the issue
-- Step-by-step instructions to reproduce the issue
-- Proof-of-concept or exploit code (if possible)
-- Impact of the issue, including how an attacker might exploit it
+## Data handling
 
-### What to expect
+Omni is offline first:
 
-- **Acknowledgment**: We will acknowledge receipt of your vulnerability report within 48 hours.
-- **Assessment**: We will investigate and validate the reported vulnerability.
-- **Resolution**: We will work on a fix and coordinate disclosure with you.
-- **Disclosure**: We will publicly disclose the vulnerability after a fix is available.
+- Health data is stored on the device in local storage.
+- Data leaves the device only when the user exports a file, starts a LAN sync, or connects a cloud backup or AI provider.
+- Backup and sync files are user initiated.
 
-## Security Best Practices
+## Release guidance
 
-When using Omni in production:
-
-1. **Keep dependencies updated**: Run `flutter pub upgrade` regularly
-2. **Use latest version**: Always use the latest stable release
-3. **Review permissions**: Ensure the app only requests necessary permissions
-4. **Secure storage**: Use secure storage for sensitive data when possible
-5. **Code signing**: Sign release builds for distribution
-
-## Data Privacy
-
-Omni is designed as an **offline-first** application:
-
-- All health data is stored locally on the device
-- No data is sent to external servers by default
-- Users have full control over their data
-- Backup features are user-initiated
-
-## Contact
-
-- **Security Team**: [INSERT EMAIL]
-- **GitHub Issues**: For non-security related issues only
+- Sign release builds and keep keystores out of version control.
+- Review requested Android permissions before you publish a build.
+- Update dependencies with `flutter pub upgrade` and review the changes.

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Heutige Übersicht</string>
+    <string name="widget_desc">Deine heutige Übersicht: Wasser, Schlaf und Glukose</string>
+    <string name="widget_water">Wasser</string>
+    <string name="widget_sleep">Schlaf</string>
+    <string name="widget_glucose">Glukose</string>
+    <string name="widget_log">Erfassen</string>
+    <string name="tile_label">Schnell erfassen</string>
+    <string name="shortcut_quick_log_short">Schnell erfassen</string>
+    <string name="shortcut_quick_log_long">Wasser, Blutdruck oder Gewohnheit schnell erfassen</string>
+    <string name="shortcut_ai_short">KI-Assistent</string>
+    <string name="shortcut_ai_long">Mit dem KI-Assistenten sprechen</string>
+    <string name="shortcut_body_short">Körperkarte</string>
+    <string name="shortcut_body_long">Körperkarte öffnen</string>
+    <string name="shortcut_settings_short">Einstellungen</string>
+    <string name="shortcut_settings_long">Omni-Einstellungen öffnen</string>
+</resources>

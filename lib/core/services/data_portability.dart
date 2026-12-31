@@ -11,9 +11,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../features/trackers/parity_kit.dart';
 import '../i18n/app_localizations.dart';
 import '../storage/local_store.dart';
+import 'clinical_report.dart';
 
 /// Bumped after a restore or import so the shell reloads every screen.
 final ValueNotifier<int> omniDataRevision = ValueNotifier<int>(0);
@@ -37,7 +37,8 @@ const List<String> kAllStorageKeys = [
   'omni_height_cm', 'omni_liver_logs', 'omni_liver_alcohol_free_days', 'omni_food', 'omni_skin',
   'omni_vision', 'omni_hearing', 'omni_reproductive_cycles', 'omni_bladder', 'omni_stress_sessions',
   'omni_hand_therapy', 'omni_hair_checks', 'omni_insulin', 'omni_doctor_appointments',
-  'omni_barber', 'omni_voice_log', 'omni_notifications_read',
+  'omni_barber', 'omni_voice_log', 'omni_notifications_read', 'omni_reminders',
+  'omni_report_from', 'omni_report_to', 'omni_report_groups',
 ];
 
 const Map<String, String> kFieldKeys = {
@@ -93,6 +94,7 @@ const Map<String, String> kFieldKeys = {
   'handGesture': 'omni_hand_gesture',
   'hygiene': 'omni_hygiene',
   'saltSugar': 'omni_salt_sugar',
+  'reminders': 'omni_reminders',
 };
 
 class ExportGroup {
@@ -141,6 +143,7 @@ const List<ExportGroup> kExportGroups = [
   ExportGroup('growth', 'growth.title', ['growthReadings', 'growthWritings', 'growthFun', 'growthSocial']),
   ExportGroup('bone', 'smart_tools.bone_cracking', ['boneCracking']),
   ExportGroup('voice', 'voice.title', ['voiceRecordings', 'voiceCommands']),
+  ExportGroup('reminders', 'reminders.title', ['reminders']),
 ];
 
 dynamic _decodeValue(String raw) {
@@ -227,179 +230,53 @@ Future<void> importFromJsonMap(Map<String, dynamic> data) async {
     await applySnapshot({for (final k in legacyKeys) k: data[k]});
   }
   final reverse = {for (final e in kFieldKeys.entries) e.value: e.key};
-  var count = 0;
   for (final entry in reverse.entries) {
     final value = data[entry.value];
     if (value == null) continue;
     await LocalStore.instance.setString(entry.key, jsonEncode(value));
-    count++;
   }
   omniDataRevision.value++;
 }
 
-String _cell(dynamic v) {
-  if (v == null) return '';
-  if (v is List) return v.join('; ');
-  if (v is Map) return v.entries.map((e) => '${e.key}: ${e.value}').join('; ');
-  return v.toString();
-}
-
-String _csvCell(dynamic v) {
-  final s = _cell(v).replaceAll(RegExp(r'\r?\n'), ' ');
-  final safe = RegExp(r'^[=+\-@\t\r]').hasMatch(s) ? "'$s" : s;
-  return '"${safe.replaceAll('"', '""')}"';
-}
-
-String _xml(dynamic v) => _cell(v)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-
-String _rangeLabel(BuildContext context, String? from, String? to) {
-  if ((from == null || from.isEmpty) && (to == null || to.isEmpty)) return context.t('export_doc.all_time');
-  return '${from?.isNotEmpty == true ? from : '—'} → ${to?.isNotEmpty == true ? to : '—'}';
-}
-
-List<MapEntry<String, dynamic>> _sections(BuildContext context, Map<String, dynamic> data, Set<String>? groupIds) {
-  final entries = <MapEntry<String, dynamic>>[];
-  final groups = kExportGroups.where((g) => groupIds == null || groupIds.contains(g.id));
-  for (final g in groups) {
-    for (final field in g.fields) {
-      if (!data.containsKey(field)) continue;
-      final value = data[field];
-      if (value is List && value.isNotEmpty) {
-        entries.add(MapEntry(context.t(g.labelKey), {field: value}));
-      }
-    }
-  }
-  return entries;
-}
-
-String buildMarkdown(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) {
-  final user = userName.isNotEmpty ? userName : context.t('common.user');
-  final b = StringBuffer()
-    ..writeln('# ${context.t('export_doc.title')}')
-    ..writeln()
-    ..writeln('**${context.t('export_doc.patient')}:** $user  ')
-    ..writeln('**${context.t('export_doc.generated')}:** ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}  ')
-    ..writeln('**${context.t('export_doc.period')}:** ${_rangeLabel(context, from, to)}  ')
-    ..writeln('**${context.t('export_doc.security')}:** Omni v3.1  ')
-    ..writeln('\n---\n');
-  for (final sec in _sections(context, data, groupIds)) {
-    b.writeln('## ${sec.key}\n');
-    for (final entry in sec.value.entries) {
-      final list = entry.value as List;
-      b.writeln('### ${entry.key} (${list.length})\n');
-      for (final item in list) {
-        if (item is Map) {
-          final parts = <String>[];
-          item.forEach((k, v) {
-            if (v != null && v.toString().isNotEmpty) parts.add('$k: ${_cell(v)}');
-          });
-          b.writeln('- ${parts.join(' · ')}');
-        } else {
-          b.writeln('- $item');
-        }
-      }
-      b.writeln();
-    }
-  }
-  b.writeln('---\n');
-  b.writeln('_${context.t('glucose.tip_consult')}_');
-  return b.toString();
-}
-
-String buildPlainText(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) {
-  final user = userName.isNotEmpty ? userName : context.t('common.user');
-  final b = StringBuffer()
-    ..writeln('OMNI - ${context.t('export_doc.title')}')
-    ..writeln('${context.t('export_doc.patient')}: $user')
-    ..writeln('${context.t('export_doc.generated')}: ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}')
-    ..writeln('${context.t('export_doc.period')}: ${_rangeLabel(context, from, to)}')
-    ..writeln();
-  for (final sec in _sections(context, data, groupIds)) {
-    b.writeln('=== ${sec.key} ===');
-    for (final entry in sec.value.entries) {
-      final list = entry.value as List;
-      for (final item in list) {
-        b.writeln('${_itemDate(item)}  ${item is Map ? item.entries.where((e) => e.value != null).map((e) => '${e.key}=${_cell(e.value)}').join(' | ') : item}');
-      }
-    }
-    b.writeln();
-  }
-  return b.toString();
-}
-
-String buildCsv(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) {
-  final b = StringBuffer();
-  for (final sec in _sections(context, data, groupIds)) {
-    for (final entry in sec.value.entries) {
-      final list = (entry.value as List).whereType<Map>().toList();
-      if (list.isEmpty) continue;
-      final cols = <String>{'date'};
-      for (final m in list) {
-        cols.addAll(m.keys.map((k) => k.toString()));
-      }
-      final ordered = cols.toList();
-      b.writeln(_csvCell('${sec.key} - ${entry.key}'));
-      b.writeln(ordered.map(_csvCell).join(','));
-      for (final m in list) {
-        b.writeln(ordered.map((c) => _csvCell(c == 'date' ? _itemDate(m) : m[c])).join(','));
-      }
-      b.writeln();
-    }
-  }
-  return b.toString();
-}
-
-String buildWordHtml(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) {
-  final md = buildMarkdown(context, data, groupIds: groupIds, from: from, to: to, userName: userName);
-  final lines = md.split('\n').map((l) {
-    if (l.startsWith('# ')) return '<h1>${_xml(l.substring(2))}</h1>';
-    if (l.startsWith('## ')) return '<h2>${_xml(l.substring(3))}</h2>';
-    if (l.startsWith('### ')) return '<h3>${_xml(l.substring(4))}</h3>';
-    if (l.startsWith('- ')) return '<p>• ${_xml(l.substring(2))}</p>';
-    if (l.trim().isEmpty) return '';
-    return '<p>${_xml(l.replaceAll('**', ''))}</p>';
-  }).join('\n');
-  return '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:12px;color:#222}h1{font-size:20px}h2{font-size:16px;border-bottom:1px solid #ccc}h3{font-size:13px;margin-bottom:4px}</style></head><body>$lines</body></html>';
-}
-
-Future<Uint8List> buildPdf(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) async {
-  final doc = pw.Document();
-  final sections = _sections(context, data, groupIds);
-  final user = userName.isNotEmpty ? userName : context.t('common.user');
-  doc.addPage(
-    pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(28),
-      build: (ctx) => [
-        pw.Header(level: 0, text: context.t('export_doc.title')),
-        pw.Paragraph(text: '${context.t('export_doc.patient')}: $user'),
-        pw.Paragraph(text: '${context.t('export_doc.generated')}: ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}'),
-        pw.Paragraph(text: '${context.t('export_doc.period')}: ${_rangeLabel(context, from, to)}'),
-        pw.SizedBox(height: 12),
-        for (final sec in sections) ...[
-          pw.Header(level: 1, text: sec.key),
-          for (final entry in sec.value.entries) ...[
-            pw.Header(level: 2, text: '${entry.key} (${(entry.value as List).length})'),
-            for (final item in (entry.value as List))
-              pw.Bullet(
-                text: item is Map
-                    ? item.entries.where((e) => e.value != null && e.value.toString().isNotEmpty).map((e) => '${e.key}: ${_cell(e.value)}').join(' · ')
-                    : item.toString(),
-              ),
-          ],
-        ],
-        pw.SizedBox(height: 12),
-        pw.Paragraph(text: context.t('glucose.tip_consult')),
-      ],
-    ),
+ClinicalReportInput _reportInput(
+  BuildContext context,
+  Map<String, dynamic> data, {
+  Set<String>? groupIds,
+  String? from,
+  String? to,
+  String userName = '',
+}) {
+  final lang = Localizations.localeOf(context).languageCode;
+  return ClinicalReportInput(
+    data: data,
+    userName: userName,
+    from: from,
+    to: to,
+    rtl: lang == 'fa' || lang == 'ar',
+    t: (key) => context.t(key),
   );
-  return doc.save();
 }
+
+String buildMarkdown(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) =>
+    buildClinicalMarkdown(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
+
+String buildPlainText(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) =>
+    buildClinicalText(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
+
+String buildCsv(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) =>
+    buildClinicalCsv(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
+
+String buildWordHtml(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) =>
+    buildClinicalHtml(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
+
+Future<Uint8List> buildPdf(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) async =>
+    buildClinicalPdf(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
+
+Uint8List buildDocx(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) =>
+    buildClinicalDocx(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
+
+Uint8List buildXlsx(BuildContext context, Map<String, dynamic> data, {Set<String>? groupIds, String? from, String? to, String userName = ''}) =>
+    buildClinicalXlsx(_reportInput(context, data, groupIds: groupIds, from: from, to: to, userName: userName), groupIds: groupIds);
 
 Future<void> shareBytes(String filename, Uint8List bytes, String mime) async {
   final dir = await getTemporaryDirectory();
@@ -435,6 +312,22 @@ Future<void> exportToFile(
     case 'word':
       final html = buildWordHtml(context, data, groupIds: groupIds, from: from, to: to, userName: userName);
       await shareBytes('omni_dossier_$stamp.doc', Uint8List.fromList(utf8.encode(html)), 'application/msword');
+      break;
+    case 'docx':
+      final bytes = buildDocx(context, data, groupIds: groupIds, from: from, to: to, userName: userName);
+      await shareBytes(
+        'omni_dossier_$stamp.docx',
+        bytes,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      );
+      break;
+    case 'xlsx':
+      final bytes = buildXlsx(context, data, groupIds: groupIds, from: from, to: to, userName: userName);
+      await shareBytes(
+        'omni_dossier_$stamp.xlsx',
+        bytes,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
       break;
     case 'txt':
       final txt = buildPlainText(context, data, groupIds: groupIds, from: from, to: to, userName: userName);
@@ -480,18 +373,133 @@ Future<void> runAutoBackupIfDue() async {
 }
 
 Future<void> printDossierPdf(BuildContext context, {required String title, required List<Map<String, String>> rows}) async {
-  final doc = pw.Document();
+  final brand = PdfColor.fromHex('#1F9D78');
+  final ink = PdfColor.fromHex('#20262E');
+  final muted = PdfColor.fromHex('#667085');
+  final line = PdfColor.fromHex('#DCE3E8');
+  final soft = PdfColor.fromHex('#F2F6F8');
+  final lang = Localizations.localeOf(context).languageCode;
+  final rtl = lang == 'fa' || lang == 'ar';
+  String tx(String? value) => pdfBidiText(value ?? '');
+  final generated = '${context.t('export_doc.generated')}: ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}';
+  final corpus = [
+    title,
+    generated,
+    context.t('export_doc.details'),
+    context.t('export_doc.reading'),
+    context.t('glucose.tip_consult'),
+    for (final row in rows) '${row['label'] ?? ''} ${row['value'] ?? ''}',
+  ].join(' ');
+  final baseTheme = await buildReportPdfTheme(corpus) ?? pw.ThemeData.base();
+  final doc = pw.Document(
+    title: tx(title),
+    author: 'Omni Life Balance',
+    creator: 'Omni',
+    theme: rtl ? baseTheme.copyWith(textAlign: pw.TextAlign.right) : baseTheme,
+  );
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(28),
+      margin: const pw.EdgeInsets.fromLTRB(28, 28, 28, 34),
+      footer: (ctx) => pw.Container(
+        margin: const pw.EdgeInsets.only(top: 8),
+        padding: const pw.EdgeInsets.only(top: 4),
+        decoration: pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: line, width: 0.5))),
+        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+          pw.Text('Omni Life Balance', style: pw.TextStyle(fontSize: 8, color: muted)),
+          pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: pw.TextStyle(fontSize: 8, color: muted)),
+        ]),
+      ),
       build: (ctx) => [
-        pw.Header(level: 0, text: title),
-        pw.Paragraph(text: '${context.t('export_doc.generated')}: ${DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())}'),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: pw.BoxDecoration(color: brand, borderRadius: pw.BorderRadius.circular(8)),
+          child: pw.Column(crossAxisAlignment: rtl ? pw.CrossAxisAlignment.end : pw.CrossAxisAlignment.start, children: [
+            pw.Text(tx(title), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+            pw.SizedBox(height: 3),
+            pw.Text('Omni Life Balance - Clinical Summary', style: pw.TextStyle(fontSize: 9, color: PdfColors.white)),
+          ]),
+        ),
         pw.SizedBox(height: 10),
-        for (final row in rows) pw.Paragraph(text: '${row['label']}: ${row['value'] ?? ''}'),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: pw.BoxDecoration(color: soft, borderRadius: pw.BorderRadius.circular(4)),
+          child: pw.Text(tx(generated), style: pw.TextStyle(fontSize: 9, color: ink)),
+        ),
+        pw.SizedBox(height: 12),
+        pw.TableHelper.fromTextArray(
+          headers: (rtl
+                  ? [context.t('export_doc.reading'), context.t('export_doc.details')]
+                  : [context.t('export_doc.details'), context.t('export_doc.reading')])
+              .map((h) => tx(h))
+              .toList(),
+          data: rows.map((row) {
+            final cells = rtl
+                ? [row['value'] ?? '', row['label'] ?? '']
+                : [row['label'] ?? '', row['value'] ?? ''];
+            return cells.map((c) => tx(c)).toList();
+          }).toList(),
+          headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+          headerDecoration: pw.BoxDecoration(color: brand),
+          cellStyle: pw.TextStyle(fontSize: 9, color: ink),
+          cellAlignment: rtl ? pw.Alignment.topRight : pw.Alignment.topLeft,
+          headerAlignment: rtl ? pw.Alignment.centerRight : pw.Alignment.center,
+          oddRowDecoration: pw.BoxDecoration(color: soft),
+          border: pw.TableBorder.all(color: line, width: 0.5),
+          columnWidths: rtl
+              ? const {0: pw.FlexColumnWidth(5), 1: pw.FlexColumnWidth(2)}
+              : const {0: pw.FlexColumnWidth(2), 1: pw.FlexColumnWidth(5)},
+        ),
+        pw.SizedBox(height: 14),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(9),
+          decoration: pw.BoxDecoration(color: soft, border: pw.Border(left: pw.BorderSide(color: brand, width: 2.5))),
+          child: pw.Text(
+            tx(context.t('glucose.tip_consult')),
+            style: pw.TextStyle(fontSize: 8, color: muted),
+          ),
+        ),
       ],
     ),
   );
   await Printing.layoutPdf(onLayout: (format) => doc.save());
+}
+
+/// Prints/saves the full clinical dossier (all recorded entries with date and
+/// time) using the date range and trackers saved in Settings.
+Future<void> printClinicalDossier(BuildContext context) async {
+  await LocalStore.instance.init();
+  final fromRaw = (LocalStore.instance.getString('omni_report_from') ?? '').trim();
+  final toRaw = (LocalStore.instance.getString('omni_report_to') ?? '').trim();
+  final user = (LocalStore.instance.getString('omni_user_name') ?? '').trim();
+  Set<String>? groups;
+  final groupsRaw = LocalStore.instance.getString('omni_report_groups');
+  if (groupsRaw != null && groupsRaw.trim().isNotEmpty) {
+    try {
+      final decoded = jsonDecode(groupsRaw);
+      if (decoded is List) {
+        final known = kExportGroups.map((g) => g.id).toSet();
+        groups = decoded.map((e) => e.toString()).where(known.contains).toSet();
+      }
+    } catch (_) {}
+  }
+  final data = exportOmniData(
+    groupIds: groups,
+    from: fromRaw.isEmpty ? null : fromRaw,
+    to: toRaw.isEmpty ? null : toRaw,
+  );
+  final bytes = await buildPdf(
+    context,
+    data,
+    groupIds: groups,
+    from: fromRaw.isEmpty ? null : fromRaw,
+    to: toRaw.isEmpty ? null : toRaw,
+    userName: user,
+  );
+  await Printing.layoutPdf(
+    onLayout: (format) async => bytes,
+    name: 'Omni Clinical Dossier',
+  );
 }

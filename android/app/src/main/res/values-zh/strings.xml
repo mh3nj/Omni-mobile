@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">今日概览</string>
+    <string name="widget_desc">你的今日概览：饮水、睡眠和血糖</string>
+    <string name="widget_water">饮水</string>
+    <string name="widget_sleep">睡眠</string>
+    <string name="widget_glucose">血糖</string>
+    <string name="widget_log">记录</string>
+    <string name="tile_label">快速记录</string>
+    <string name="shortcut_quick_log_short">快速记录</string>
+    <string name="shortcut_quick_log_long">快速记录饮水、血压或习惯</string>
+    <string name="shortcut_ai_short">AI 助手</string>
+    <string name="shortcut_ai_long">与 AI 助手聊天</string>
+    <string name="shortcut_body_short">身体地图</string>
+    <string name="shortcut_body_long">打开身体地图</string>
+    <string name="shortcut_settings_short">设置</string>
+    <string name="shortcut_settings_long">打开 Omni 设置</string>
+</resources>

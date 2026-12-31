@@ -1,4 +1,4 @@
-# Miscellaneous & Logs
+# Miscellaneous and logs
 *.class
 *.log
 *.pyc
@@ -14,18 +14,22 @@ Thumbs.db
 migrate_working_dir/
 flutter_build*.log
 build.log
+*.tmp
 
-# IntelliJ / Android Studio
+# Local chat and tool data
+.cloud-attachments/
+.freebuff/
+
+# IntelliJ and Android Studio
 *.iml
 *.ipr
 *.iws
 .idea/
-.freebuff/
 
 # VS Code
 .vscode/
 
-# Flutter / Dart / Pub
+# Flutter, Dart, and Pub
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
@@ -35,6 +39,7 @@ build.log
 .pub/
 /build/
 /coverage/
+*.g.dart.lock
 
 # Android
 **/android/local.properties
@@ -43,7 +48,13 @@ build.log
 **/android/app/debug
 **/android/app/profile
 **/android/app/release
+**/android/build/
+**/android/.kotlin/
+android/wear/build/
 .gradle/
+*.jks
+*.keystore
+key.properties
 
 # iOS
 **/ios/Pods/
@@ -58,14 +69,18 @@ build.log
 **/ios/Flutter/app.zip
 **/ios/Flutter/flutter_assets/
 
-# macOS / Windows / Linux ephemeral desktop builds
+# macOS, Windows, and Linux ephemeral builds
 **/macos/Flutter/ephemeral/
 **/windows/flutter/ephemeral/
 **/linux/flutter/ephemeral/
 
-# Symbolication & Obfuscation
+# Symbolication and obfuscation
 app.*.symbols
 app.*.map.json
 
-# Widget Preview
+# Widget preview
 .widget_preview/
+
+# Rust bridge build output
+rust/**/target/
+**/target/

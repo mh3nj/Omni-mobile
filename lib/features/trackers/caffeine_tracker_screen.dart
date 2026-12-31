@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/i18n/app_localizations.dart';
 import '../../core/storage/local_store.dart';
+import '../../core/storage/omni_data.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/omni_card.dart';
 import 'parity_kit.dart';
@@ -31,7 +32,9 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
   Future<void> _load() async {
     await LocalStore.instance.init();
     final raw = readList(_kStore);
-    raw.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+    raw.sort((a, b) =>
+        (OmniData.entryTime(b)?.millisecondsSinceEpoch ?? 0)
+            .compareTo(OmniData.entryTime(a)?.millisecondsSinceEpoch ?? 0));
     if (mounted) setState(() { _entries = raw; _loaded = true; });
   }
 
@@ -50,7 +53,14 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
       context,
       titleKey: edit != null ? 'common.edit' : 'caffeine.log_intake',
       fields: _fields(),
-      initial: {'date': todayYmd(), 'source': 'coffee', 'time': hhmm(DateTime.now()), if (edit != null) ...edit},
+      initial: {
+        'date': edit == null ? todayYmd() : OmniData.entryDate(edit),
+        'source': 'coffee',
+        'time': edit == null ? hhmm(DateTime.now()) : fmtEntryTime(edit),
+        if (edit != null) ...edit,
+        if (edit != null) 'date': OmniData.entryDate(edit),
+        if (edit != null) 'time': fmtEntryTime(edit),
+      },
       saveKey: 'common.save',
     );
     if (res == null || res['mg'] == null) return;
@@ -59,6 +69,7 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
       'date': res['date'] ?? todayYmd(),
       'source': res['source'] ?? 'coffee',
       'mg': res['mg'],
+      'amount': res['mg'],
       'time': res['time'] ?? hhmm(DateTime.now()),
       if ((res['notes'] ?? '').toString().isNotEmpty) 'notes': res['notes'],
     };
@@ -69,7 +80,9 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
       } else {
         _entries.insert(0, entry);
       }
-      _entries.sort((a, b) => (b['date'] ?? '').toString().compareTo((a['date'] ?? '').toString()));
+      _entries.sort((a, b) =>
+          (OmniData.entryTime(b)?.millisecondsSinceEpoch ?? 0)
+              .compareTo(OmniData.entryTime(a)?.millisecondsSinceEpoch ?? 0));
     });
     await _persist();
   }
@@ -85,11 +98,11 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
     final c = context.colors;
     if (!_loaded) return const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()));
     final today = todayYmd();
-    final todayTotal = _entries.where((e) => e['date'] == today).fold<int>(0, (a, e) => a + ((e['mg'] as num?)?.toInt() ?? 0));
+    final todayTotal = _entries.where((e) => OmniData.entryDate(e) == today).fold<int>(0, (a, e) => a + OmniData.caffeineMg(e).round());
     const limit = 400;
     final exceeds = todayTotal > limit;
     final days = [for (var i = 6; i >= 0; i--) ymd(DateTime.now().subtract(Duration(days: i)))];
-    final weekly = {for (final d in days) d: _entries.where((e) => e['date'] == d).fold<int>(0, (a, e) => a + ((e['mg'] as num?)?.toInt() ?? 0))};
+    final weekly = {for (final d in days) d: _entries.where((e) => OmniData.entryDate(e) == d).fold<int>(0, (a, e) => a + OmniData.caffeineMg(e).round())};
     final maxWeekly = weekly.values.fold<int>(0, (a, b) => a > b ? a : b).clamp(100, 1 << 30);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +115,7 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
           parityStat(context, label: context.t('caffeine.today_caffeine'), value: '$todayTotal ${context.t('caffeine.amount_mg').replaceAll('(mg)', '').trim()}', valueColor: exceeds ? c.statusBad : c.textPrimary),
           parityStat(context, label: context.t('caffeine.recommended_limit'), value: '$limit mg'),
           parityStat(context, label: context.t('common.total'), value: '${_entries.length}'),
-          parityStat(context, label: context.t('caffeine.time'), value: _entries.isEmpty ? '—' : (_entries.first['time'] ?? '—').toString()),
+          parityStat(context, label: context.t('caffeine.time'), value: _entries.isEmpty ? '—' : fmtEntryTime(_entries.first)),
         ]),
         if (exceeds)
           Padding(
@@ -154,8 +167,8 @@ class _CaffeineTrackerScreenState extends State<CaffeineTrackerScreen> {
           for (final e in _entries)
             parityLogRow(
               context,
-              title: '${context.t('caffeine.${e['source'] ?? 'coffee'}')} · ${e['mg'] ?? 0} mg',
-              subtitle: '${fmtDateShort(context, (e['date'] ?? '').toString())} · ${e['time'] ?? ''}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
+              title: '${context.t('caffeine.${e['source'] ?? 'coffee'}')} · ${OmniData.caffeineMg(e).round()} mg',
+              subtitle: '${fmtEntryDate(context, e)} · ${fmtEntryTime(e)}${(e['notes'] ?? '').toString().isNotEmpty ? '\n${e['notes']}' : ''}',
               onEdit: () => _openForm(edit: e),
               onDelete: () => _delete(e),
             ),

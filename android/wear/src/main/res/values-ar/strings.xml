@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="tile_label">Omni</string>
+    <string name="complication_label">المهام</string>
+    <string name="log_title">سجل أومني</string>
+    <string name="log_hint">مثلاً w 250، slp 7.5</string>
+    <string name="log_button">تسجيل</string>
+    <string name="voice_button">صوت</string>
+    <string name="queued">في القائمة: %1$s</string>
+    <string name="voice_not_understood">لم أفهم</string>
+    <string name="voice_unavailable">الصوت غير متاح</string>
+    <string name="water_preset">ماء 250</string>
+    <string name="caffeine_preset">كافيين 95</string>
+    <string name="tasks_label">المهام</string>
+    <string name="water_label">الماء</string>
+    <string name="ml">مل</string>
+    <string name="no_data">لا بيانات</string>
+    <string name="queue_failed">فشل الإرسال</string>
+    <string name="ok">حسناً</string>
+</resources>

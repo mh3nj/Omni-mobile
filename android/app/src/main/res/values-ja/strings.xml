@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">今日のサマリー</string>
+    <string name="widget_desc">今日のサマリー：水分、睡眠、血糖</string>
+    <string name="widget_water">水分</string>
+    <string name="widget_sleep">睡眠</string>
+    <string name="widget_glucose">血糖</string>
+    <string name="widget_log">記録</string>
+    <string name="tile_label">クイック記録</string>
+    <string name="shortcut_quick_log_short">クイック記録</string>
+    <string name="shortcut_quick_log_long">水分、血圧、習慣をすばやく記録</string>
+    <string name="shortcut_ai_short">AI アシスタント</string>
+    <string name="shortcut_ai_long">AI アシスタントと話す</string>
+    <string name="shortcut_body_short">ボディマップ</string>
+    <string name="shortcut_body_long">ボディマップを開く</string>
+    <string name="shortcut_settings_short">設定</string>
+    <string name="shortcut_settings_long">Omni の設定を開く</string>
+</resources>

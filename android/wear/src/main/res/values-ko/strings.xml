@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="tile_label">Omni</string>
+    <string name="complication_label">할 일</string>
+    <string name="log_title">Omni 기록</string>
+    <string name="log_hint">예: w 250, slp 7.5</string>
+    <string name="log_button">기록</string>
+    <string name="voice_button">음성</string>
+    <string name="queued">대기 중: %1$s</string>
+    <string name="voice_not_understood">이해하지 못함</string>
+    <string name="voice_unavailable">음성을 사용할 수 없음</string>
+    <string name="water_preset">물 250</string>
+    <string name="caffeine_preset">카페인 95</string>
+    <string name="tasks_label">할 일</string>
+    <string name="water_label">물</string>
+    <string name="ml">ml</string>
+    <string name="no_data">데이터 없음</string>
+    <string name="queue_failed">대기 실패</string>
+    <string name="ok">확인</string>
+</resources>

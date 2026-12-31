@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="tile_label">Omni</string>
+    <string name="complication_label">タスク</string>
+    <string name="log_title">Omni 記録</string>
+    <string name="log_hint">例: w 250, slp 7.5</string>
+    <string name="log_button">記録</string>
+    <string name="voice_button">音声</string>
+    <string name="queued">キューに追加: %1$s</string>
+    <string name="voice_not_understood">聞き取れません</string>
+    <string name="voice_unavailable">音声を利用できません</string>
+    <string name="water_preset">水 250</string>
+    <string name="caffeine_preset">カフェイン 95</string>
+    <string name="tasks_label">タスク</string>
+    <string name="water_label">水</string>
+    <string name="ml">ml</string>
+    <string name="no_data">データなし</string>
+    <string name="queue_failed">キュー失敗</string>
+    <string name="ok">OK</string>
+</resources>

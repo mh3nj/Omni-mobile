@@ -14,7 +14,8 @@ class LabDriftResult {
   final double latestValue;
   final double? slopePerMonth;
   final int? projectedDaysToBoundary;
-  final String status; // out_of_range | drifting_toward_high | drifting_toward_low | stable | single_reading
+  final String
+      status; // out_of_range | drifting_toward_high | drifting_toward_low | stable | single_reading
 
   const LabDriftResult({
     required this.testName,
@@ -156,7 +157,8 @@ class ExperimentTemplate {
 const List<ExperimentTemplate> kExperimentTemplates = [
   ExperimentTemplate(
     title: 'No caffeine after 2:00 PM',
-    hypothesis: 'Cutting afternoon caffeine should raise sleep quality and reduce bedtime alertness.',
+    hypothesis:
+        'Cutting afternoon caffeine should raise sleep quality and reduce bedtime alertness.',
     titleKey: 'intel.tpl_no_caffeine_title',
     hypothesisKey: 'intel.tpl_no_caffeine_hyp',
     metric: 'sleep_quality',
@@ -165,7 +167,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ),
   ExperimentTemplate(
     title: '2.5 L daily hydration floor',
-    hypothesis: 'Consistent hydration should stabilize systolic blood pressure.',
+    hypothesis:
+        'Consistent hydration should stabilize systolic blood pressure.',
     titleKey: 'intel.tpl_hydration_title',
     hypothesisKey: 'intel.tpl_hydration_hyp',
     metric: 'bp_systolic',
@@ -174,7 +177,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ),
   ExperimentTemplate(
     title: '15-min post-meal walk',
-    hypothesis: 'Light movement after meals should lower average glucose readings.',
+    hypothesis:
+        'Light movement after meals should lower average glucose readings.',
     titleKey: 'intel.tpl_walk_title',
     hypothesisKey: 'intel.tpl_walk_hyp',
     metric: 'glucose',
@@ -183,7 +187,8 @@ const List<ExperimentTemplate> kExperimentTemplates = [
   ),
   ExperimentTemplate(
     title: 'Screen-free wind-down hour',
-    hypothesis: 'Removing bright screens before bed should extend total sleep duration.',
+    hypothesis:
+        'Removing bright screens before bed should extend total sleep duration.',
     titleKey: 'intel.tpl_winddown_title',
     hypothesisKey: 'intel.tpl_winddown_hyp',
     metric: 'sleep_duration',
@@ -230,8 +235,10 @@ class ExperimentDefinition {
         if (updatedAt != null) 'updatedAt': updatedAt,
       };
 
-  factory ExperimentDefinition.fromJson(Map<String, dynamic> j) => ExperimentDefinition(
-        id: j['id']?.toString() ?? 'exp-${DateTime.now().millisecondsSinceEpoch}',
+  factory ExperimentDefinition.fromJson(Map<String, dynamic> j) =>
+      ExperimentDefinition(
+        id: j['id']?.toString() ??
+            'exp-${DateTime.now().millisecondsSinceEpoch}',
         title: j['title']?.toString() ?? 'Trial',
         hypothesis: j['hypothesis']?.toString() ?? '',
         metric: j['metric']?.toString() ?? 'sleep_duration',
@@ -239,11 +246,13 @@ class ExperimentDefinition {
         startDate: j['startDate']?.toString() ?? OmniData.todayYmd(),
         durationDays: (j['durationDays'] as num?)?.toInt() ?? 14,
         status: j['status']?.toString() ?? 'active',
-        createdAt: j['createdAt']?.toString() ?? DateTime.now().toIso8601String(),
+        createdAt:
+            j['createdAt']?.toString() ?? DateTime.now().toIso8601String(),
         updatedAt: j['updatedAt']?.toString(),
       );
 
-  ExperimentDefinition copyWith({String? status, String? updatedAt}) => ExperimentDefinition(
+  ExperimentDefinition copyWith({String? status, String? updatedAt}) =>
+      ExperimentDefinition(
         id: id,
         title: title,
         hypothesis: hypothesis,
@@ -315,7 +324,8 @@ class LabDriftMarker {
   final double? percentChange;
   final int? projectedDaysToBoundary;
   final String? boundarySide; // high | low
-  final String status; // out_of_range | drifting_toward_high | drifting_toward_low | stable | single_reading
+  final String
+      status; // out_of_range | drifting_toward_high | drifting_toward_low | stable | single_reading
 
   const LabDriftMarker({
     required this.key,
@@ -343,7 +353,7 @@ class DoctorVisitBrief {
   final List<String> drugCautions;
   final List<Map<String, String>> correlations;
   final List<Map<String, String>> experiments;
-  final List<String> organSummaries;
+  final List<Map<String, String>> organSummaries;
   final List<String> suggestedQuestions;
 
   const DoctorVisitBrief({
@@ -361,11 +371,13 @@ class DoctorVisitBrief {
 }
 
 class IntelligenceEngine {
-  static double _mean(List<double> xs) => xs.reduce((a, b) => a + b) / xs.length;
+  static double _mean(List<double> xs) =>
+      xs.reduce((a, b) => a + b) / xs.length;
 
   static double _variance(List<double> xs, double avg) {
     if (xs.length < 2) return 0;
-    return xs.fold<double>(0, (s, v) => s + (v - avg) * (v - avg)) / (xs.length - 1);
+    return xs.fold<double>(0, (s, v) => s + (v - avg) * (v - avg)) /
+        (xs.length - 1);
   }
 
   static double _num(dynamic v) {
@@ -389,9 +401,11 @@ class IntelligenceEngine {
       final bVar = _variance(baseline, bMean);
       final tVar = _variance(trial, tMean);
       final pooled = math.sqrt(
-        ((baseline.length - 1) * bVar + (trial.length - 1) * tVar) / (baseline.length + trial.length - 2),
+        ((baseline.length - 1) * bVar + (trial.length - 1) * tVar) /
+            (baseline.length + trial.length - 2),
       );
-      cohenD = pooled > 0 ? delta / pooled : (delta == 0 ? 0 : (delta > 0 ? 2 : -2));
+      cohenD =
+          pooled > 0 ? delta / pooled : (delta == 0 ? 0 : (delta > 0 ? 2 : -2));
     }
     final minN = math.min(baseline.length, trial.length);
     final absD = (cohenD ?? 0).abs();
@@ -436,7 +450,9 @@ class IntelligenceEngine {
     String? side;
     if (sorted.length >= 2) {
       final t0 = sorted.first.key.millisecondsSinceEpoch;
-      final xs = sorted.map((e) => (e.key.millisecondsSinceEpoch - t0) / 86400000.0).toList();
+      final xs = sorted
+          .map((e) => (e.key.millisecondsSinceEpoch - t0) / 86400000.0)
+          .toList();
       final ys = sorted.map((e) => e.value).toList();
       if (xs.last - xs.first >= 1) {
         final xm = _mean(xs);
@@ -447,7 +463,8 @@ class IntelligenceEngine {
           den += (xs[i] - xm) * (xs[i] - xm);
         }
         final slopePerDay = den > 0 ? num / den : 0.0;
-        slopePerMonth = double.parse((slopePerDay * 30.4375).toStringAsFixed(2));
+        slopePerMonth =
+            double.parse((slopePerDay * 30.4375).toStringAsFixed(2));
         if (!outHigh && !outLow && slopePerDay.abs() > 1e-6) {
           if (slopePerDay > 0 && normalMax != null) {
             final days = (normalMax - latest) / slopePerDay;
@@ -483,7 +500,8 @@ class IntelligenceEngine {
 
   // ── replay ──
 
-  static List<ReplayEvent> buildReplayEventsFromRaw(Map<String, List<Map<String, dynamic>>> sources) {
+  static List<ReplayEvent> buildReplayEventsFromRaw(
+      Map<String, List<Map<String, dynamic>>> sources) {
     final events = <ReplayEvent>[];
 
     void push({
@@ -539,7 +557,9 @@ class IntelligenceEngine {
         organId: 'heart',
         title: 'BP $sys/$dia mmHg',
         titleKey: 'intel.event_bp_title',
-        summary: pulse != null ? '${_num(pulse).round()} bpm${notes.isNotEmpty ? ' · $notes' : ''}' : notes,
+        summary: pulse != null
+            ? '${_num(pulse).round()} bpm${notes.isNotEmpty ? ' · $notes' : ''}'
+            : notes,
         summaryKey: pulse != null ? 'intel.event_bp_summary' : null,
         params: {
           'systolic': '$sys',
@@ -558,7 +578,9 @@ class IntelligenceEngine {
       if (ts == null) continue;
       final val = OmniData.glucoseMgDl(e);
       if (val <= 0) continue;
-      final severity = (val < 70 || val >= 200) ? 'critical' : (val >= 150 ? 'warn' : 'normal');
+      final severity = (val < 70 || val >= 200)
+          ? 'critical'
+          : (val >= 150 ? 'warn' : 'normal');
       push(
         prefix: 'glu',
         rawId: e['id'],
@@ -576,7 +598,8 @@ class IntelligenceEngine {
 
     final sleepList = OmniData.sortedNewest(sources['sleep'] ?? const []);
     for (final e in sleepList) {
-      final ts = OmniData.entryTime(e) ?? DateTime.tryParse(e['waketime']?.toString() ?? '');
+      final ts = OmniData.entryTime(e) ??
+          DateTime.tryParse(e['waketime']?.toString() ?? '');
       if (ts == null) continue;
       final dur = OmniData.sleepHours(e) ?? 0;
       final qual = OmniData.sleepQualityPct(e);
@@ -594,7 +617,9 @@ class IntelligenceEngine {
         organId: 'brain',
         title: 'Sleep ${dur.toStringAsFixed(1)}h',
         titleKey: 'intel.event_sleep_title',
-        summary: qual != null ? 'Quality ${qual.round()}%${notes.isNotEmpty ? ' · $notes' : ''}' : notes,
+        summary: qual != null
+            ? 'Quality ${qual.round()}%${notes.isNotEmpty ? ' · $notes' : ''}'
+            : notes,
         summaryKey: qual != null ? 'intel.event_sleep_summary' : null,
         params: {
           'hours': dur.toStringAsFixed(1),
@@ -642,7 +667,9 @@ class IntelligenceEngine {
         category: 'caffeine',
         organId: 'brain',
         title: '${e['name'] ?? 'Caffeine'} · ${mg.round()} mg',
-        titleKey: caffeineName.isNotEmpty ? 'intel.event_caffeine_title_named' : 'intel.event_caffeine_title',
+        titleKey: caffeineName.isNotEmpty
+            ? 'intel.event_caffeine_title_named'
+            : 'intel.event_caffeine_title',
         summary: 'at $hh:$mm',
         summaryKey: 'intel.event_caffeine_summary',
         params: {
@@ -661,7 +688,8 @@ class IntelligenceEngine {
       final hasName = e['name'] != null || e['meal'] != null;
       final label = (e['name'] ?? e['meal'] ?? 'Meal').toString();
       final carbsVal = e['carbs'] != null ? '${_num(e['carbs']).round()}' : '';
-      final calsVal = e['calories'] != null ? '${_num(e['calories']).round()}' : '';
+      final calsVal =
+          e['calories'] != null ? '${_num(e['calories']).round()}' : '';
       final carbs = carbsVal.isEmpty ? '' : '$carbsVal g';
       final cals = calsVal.isEmpty ? '' : '$calsVal kcal';
       final notes = e['notes']?.toString() ?? '';
@@ -684,10 +712,13 @@ class IntelligenceEngine {
       if (e['takenDates'] is List) {
         takenDates.addAll((e['takenDates'] as List).map((x) => x.toString()));
       } else if (e['taken'] == true && e['date'] != null) {
-        takenDates.add(e['date'].toString().length >= 10 ? e['date'].toString().substring(0, 10) : e['date'].toString());
+        takenDates.add(e['date'].toString().length >= 10
+            ? e['date'].toString().substring(0, 10)
+            : e['date'].toString());
       }
       for (final d in takenDates) {
-        final ts = OmniData.entryTime({'date': d, 'time': e['time'] ?? '09:00'});
+        final ts =
+            OmniData.entryTime({'date': d, 'time': e['time'] ?? '09:00'});
         if (ts == null) continue;
         final dosage = e['dosage']?.toString() ?? '';
         final pillName = e['name']?.toString() ?? '';
@@ -699,9 +730,12 @@ class IntelligenceEngine {
           category: 'pills',
           organId: 'liver',
           title: '${e['name'] ?? 'Supplement'}$dosageSuffix',
-          titleKey: pillName.isNotEmpty ? 'intel.event_supplement_title_named' : 'intel.event_supplement_title',
+          titleKey: pillName.isNotEmpty
+              ? 'intel.event_supplement_title_named'
+              : 'intel.event_supplement_title',
           summary: e['time'] != null ? 'Logged ${e['time']}' : '',
-          summaryKey: e['time'] != null ? 'intel.event_supplement_summary' : null,
+          summaryKey:
+              e['time'] != null ? 'intel.event_supplement_summary' : null,
           params: {
             if (pillName.isNotEmpty) 'name': pillName,
             'dosage': dosageSuffix,
@@ -736,7 +770,9 @@ class IntelligenceEngine {
         time: ts,
         category: 'activity',
         organId: 'muscles',
-        title: hasType ? '$type${hasMin ? ' · ${dur.round()} min' : ''}' : 'Activity${hasMin ? ' · ${dur.round()} min' : ''}',
+        title: hasType
+            ? '$type${hasMin ? ' · ${dur.round()} min' : ''}'
+            : 'Activity${hasMin ? ' · ${dur.round()} min' : ''}',
         titleKey: actTitleKey,
         summary: intensity ?? e['notes']?.toString() ?? '',
         params: {
@@ -751,7 +787,8 @@ class IntelligenceEngine {
     for (final e in sources['skin'] ?? const []) {
       final ts = OmniData.entryTime(e);
       if (ts == null) continue;
-      if (e['symptoms'] == null && e['notes'] == null && e['flare'] != true) continue;
+      if (e['symptoms'] == null && e['notes'] == null && e['flare'] != true)
+        continue;
       final flare = e['flare'] == true;
       push(
         prefix: 'skin',
@@ -760,7 +797,9 @@ class IntelligenceEngine {
         category: 'symptom',
         organId: 'skin',
         title: flare ? 'Skin flare' : 'Skin log',
-        titleKey: flare ? 'intel.event_skin_flare_title' : 'intel.event_skin_log_title',
+        titleKey: flare
+            ? 'intel.event_skin_flare_title'
+            : 'intel.event_skin_log_title',
         summary: (e['symptoms'] ?? e['notes'] ?? '').toString(),
         severity: flare ? 'warn' : 'normal',
       );
@@ -784,8 +823,12 @@ class IntelligenceEngine {
         category: 'lab',
         organId: 'spleen',
         title: 'Lab: ${e['testName'] ?? 'Result'} $labValue $labUnit'.trim(),
-        titleKey: labName.isNotEmpty ? 'intel.event_lab_title' : 'intel.event_lab_title_default',
-        summary: outHigh || outLow ? 'Out of reference range' : (e['notes']?.toString() ?? ''),
+        titleKey: labName.isNotEmpty
+            ? 'intel.event_lab_title'
+            : 'intel.event_lab_title_default',
+        summary: outHigh || outLow
+            ? 'Out of reference range'
+            : (e['notes']?.toString() ?? ''),
         summaryKey: outHigh || outLow ? 'intel.event_lab_out_of_range' : null,
         params: {
           if (labName.isNotEmpty) 'test': labName,
@@ -817,7 +860,8 @@ class IntelligenceEngine {
     });
   }
 
-  static List<ReplayEvent> getReplayTriggers(List<ReplayEvent> events, {int limit = 16}) {
+  static List<ReplayEvent> getReplayTriggers(List<ReplayEvent> events,
+      {int limit = 16}) {
     final flagged = events.where((e) => e.severity != 'normal').toList();
     if (flagged.length >= 4) return flagged.take(limit).toList();
     final seen = flagged.map((e) => e.id).toSet();
@@ -833,7 +877,10 @@ class IntelligenceEngine {
     final windowMs = windowHours * 3600 * 1000;
     final startMs = trigger.timestampMs - windowMs;
     final preceding = events
-        .where((e) => e.id != trigger.id && e.timestampMs >= startMs && e.timestampMs <= trigger.timestampMs)
+        .where((e) =>
+            e.id != trigger.id &&
+            e.timestampMs >= startMs &&
+            e.timestampMs <= trigger.timestampMs)
         .toList()
       ..sort((a, b) => b.timestampMs.compareTo(a.timestampMs));
 
@@ -863,7 +910,8 @@ class IntelligenceEngine {
           mealsLogged++;
           break;
         case 'sleep':
-          if (ev.numericValue != null && ev.numericValue! > 0) sleepDurs.add(ev.numericValue!);
+          if (ev.numericValue != null && ev.numericValue! > 0)
+            sleepDurs.add(ev.numericValue!);
           break;
         default:
           break;
@@ -881,7 +929,9 @@ class IntelligenceEngine {
         mealsLogged: mealsLogged,
         avgSleepHours: sleepDurs.isEmpty
             ? null
-            : double.parse((sleepDurs.reduce((a, b) => a + b) / sleepDurs.length).toStringAsFixed(1)),
+            : double.parse(
+                (sleepDurs.reduce((a, b) => a + b) / sleepDurs.length)
+                    .toStringAsFixed(1)),
         warningCount: warningCount,
       ),
     );
@@ -890,27 +940,49 @@ class IntelligenceEngine {
   // ── N-of-1 experiments ──
 
   static List<ExperimentDefinition> loadExperiments() {
-    return LocalStore.instance.getList('omni_experiments').map(ExperimentDefinition.fromJson).toList();
+    return LocalStore.instance
+        .getList('omni_experiments')
+        .map(ExperimentDefinition.fromJson)
+        .toList();
   }
 
   static Future<void> saveExperiments(List<ExperimentDefinition> list) {
-    return LocalStore.instance.setList('omni_experiments', list.map((e) => e.toJson()).toList());
+    return LocalStore.instance
+        .setList('omni_experiments', list.map((e) => e.toJson()).toList());
   }
 
   static String addDaysYmd(String ymd, int delta) {
-    final parts = ymd.substring(0, 10).split('-').map((n) => int.tryParse(n) ?? 0).toList();
-    final dt = DateTime(parts[0], parts[1], parts[2]).add(Duration(days: delta));
+    final parts = ymd
+        .substring(0, 10)
+        .split('-')
+        .map((n) => int.tryParse(n) ?? 0)
+        .toList();
+    final dt =
+        DateTime(parts[0], parts[1], parts[2]).add(Duration(days: delta));
     return OmniData.ymd(dt);
   }
 
   static int dayDiff(String aYmd, String bYmd) {
-    final a = aYmd.substring(0, 10).split('-').map((n) => int.tryParse(n) ?? 0).toList();
-    final b = bYmd.substring(0, 10).split('-').map((n) => int.tryParse(n) ?? 0).toList();
-    return DateTime(b[0], b[1], b[2]).difference(DateTime(a[0], a[1], a[2])).inDays;
+    final a = aYmd
+        .substring(0, 10)
+        .split('-')
+        .map((n) => int.tryParse(n) ?? 0)
+        .toList();
+    final b = bYmd
+        .substring(0, 10)
+        .split('-')
+        .map((n) => int.tryParse(n) ?? 0)
+        .toList();
+    return DateTime(b[0], b[1], b[2])
+        .difference(DateTime(a[0], a[1], a[2]))
+        .inDays;
   }
 
-  static Map<String, double> extractDailyMetricSeries(String metric, {Map<String, List<Map<String, dynamic>>>? sources}) {
-    List<Map<String, dynamic>> l(String k) => sources != null ? (sources[k] ?? const []) : LocalStore.instance.getList(k);
+  static Map<String, double> extractDailyMetricSeries(String metric,
+      {Map<String, List<Map<String, dynamic>>>? sources}) {
+    List<Map<String, dynamic>> l(String k) => sources != null
+        ? (sources[k] ?? const [])
+        : LocalStore.instance.getList(k);
     final byDay = <String, List<double>>{};
 
     void push(String date, double val) {
@@ -941,7 +1013,8 @@ class IntelligenceEngine {
       for (final e in l('omni_water')) {
         final k = OmniData.entryDate(e);
         final amt = OmniData.waterMl(e);
-        if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(k) && amt > 0) totals[k] = (totals[k] ?? 0) + amt;
+        if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(k) && amt > 0)
+          totals[k] = (totals[k] ?? 0) + amt;
       }
       return totals;
     } else if (metric == 'activity_min') {
@@ -949,13 +1022,15 @@ class IntelligenceEngine {
       for (final e in l('omni_activity')) {
         final k = OmniData.entryDate(e);
         final dur = OmniData.activityMin(e);
-        if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(k) && dur > 0) totals[k] = (totals[k] ?? 0) + dur;
+        if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(k) && dur > 0)
+          totals[k] = (totals[k] ?? 0) + dur;
       }
       return totals;
     }
 
     final averaged = <String, double>{};
-    byDay.forEach((k, vals) => averaged[k] = vals.reduce((a, b) => a + b) / vals.length);
+    byDay.forEach(
+        (k, vals) => averaged[k] = vals.reduce((a, b) => a + b) / vals.length);
     return averaged;
   }
 
@@ -972,15 +1047,21 @@ class IntelligenceEngine {
     final baselineVals = <double>[];
     final trialVals = <double>[];
     series.forEach((day, val) {
-      if (day.compareTo(baselineStart) >= 0 && day.compareTo(baselineEnd) <= 0) baselineVals.add(val);
-      if (day.compareTo(exp.startDate) >= 0 && day.compareTo(endDate) <= 0 && day.compareTo(todayYmd) <= 0) {
+      if (day.compareTo(baselineStart) >= 0 && day.compareTo(baselineEnd) <= 0)
+        baselineVals.add(val);
+      if (day.compareTo(exp.startDate) >= 0 &&
+          day.compareTo(endDate) <= 0 &&
+          day.compareTo(todayYmd) <= 0) {
         trialVals.add(val);
       }
     });
 
-    final daysElapsed = math.max(0, math.min(exp.durationDays, dayDiff(exp.startDate, todayYmd) + 1));
-    final progressPct = (daysElapsed / math.max(1, exp.durationDays) * 100).round();
-    final meta = kExperimentMetricMeta[exp.metric] ?? const ExperimentMetricMeta('Metric', '', 'higher');
+    final daysElapsed = math.max(
+        0, math.min(exp.durationDays, dayDiff(exp.startDate, todayYmd) + 1));
+    final progressPct =
+        (daysElapsed / math.max(1, exp.durationDays) * 100).round();
+    final meta = kExperimentMetricMeta[exp.metric] ??
+        const ExperimentMetricMeta('Metric', '', 'higher');
 
     if (baselineVals.isEmpty && trialVals.isEmpty) {
       return ExperimentEvaluation(
@@ -1012,8 +1093,10 @@ class IntelligenceEngine {
         progressPct: progressPct,
         baselineCount: baselineVals.length,
         trialCount: trialVals.length,
-        baselineMean: bMean == null ? null : double.parse(bMean.toStringAsFixed(1)),
-        trialMean: tMean == null ? null : double.parse(tMean.toStringAsFixed(1)),
+        baselineMean:
+            bMean == null ? null : double.parse(bMean.toStringAsFixed(1)),
+        trialMean:
+            tMean == null ? null : double.parse(tMean.toStringAsFixed(1)),
         delta: null,
         percentChange: null,
         cohenD: null,
@@ -1033,7 +1116,9 @@ class IntelligenceEngine {
         ((baselineVals.length - 1) * bVar + (trialVals.length - 1) * tVar) /
             (baselineVals.length + trialVals.length - 2),
       );
-      cohenD = pooled > 0 ? delta / pooled : (delta.abs() > 0 ? (delta > 0 ? 2 : -2) : 0);
+      cohenD = pooled > 0
+          ? delta / pooled
+          : (delta.abs() > 0 ? (delta > 0 ? 2 : -2) : 0);
     }
 
     final absD = cohenD != null ? cohenD.abs() : 0.0;
@@ -1051,7 +1136,8 @@ class IntelligenceEngine {
     if (minN < 2) {
       verdict = 'collecting';
     } else {
-      final meaningfulPct = percentChange != null ? percentChange.abs() >= 3 : delta.abs() > 0;
+      final meaningfulPct =
+          percentChange != null ? percentChange.abs() >= 3 : delta.abs() > 0;
       final meaningfulD = cohenD == null || absD >= 0.25;
       if (!meaningfulPct || !meaningfulD) {
         verdict = 'neutral';
@@ -1072,7 +1158,9 @@ class IntelligenceEngine {
       baselineMean: double.parse(bMean.toStringAsFixed(1)),
       trialMean: double.parse(tMean.toStringAsFixed(1)),
       delta: double.parse(delta.toStringAsFixed(1)),
-      percentChange: percentChange != null ? double.parse(percentChange.toStringAsFixed(1)) : null,
+      percentChange: percentChange != null
+          ? double.parse(percentChange.toStringAsFixed(1))
+          : null,
       cohenD: cohenD != null ? double.parse(cohenD.toStringAsFixed(2)) : null,
       confidence: confidence,
       verdict: verdict,
@@ -1082,7 +1170,8 @@ class IntelligenceEngine {
 
   // ── lab drift & doctor brief ──
 
-  static List<LabDriftMarker> analyzeLabDrift(List<Map<String, dynamic>> results) {
+  static List<LabDriftMarker> analyzeLabDrift(
+      List<Map<String, dynamic>> results) {
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final r in results) {
       final name = r['testName']?.toString().trim() ?? '';
@@ -1117,15 +1206,20 @@ class IntelligenceEngine {
       String? boundarySide;
 
       if (sorted.length >= 2) {
-        final dates = sorted.map((e) => DateTime.tryParse(OmniData.entryDate(e))).toList();
+        final dates = sorted
+            .map((e) => DateTime.tryParse(OmniData.entryDate(e)))
+            .toList();
         final valid = dates.every((d) => d != null);
         if (valid) {
           final t0 = dates.first!.millisecondsSinceEpoch;
-          final xs = dates.map((d) => (d!.millisecondsSinceEpoch - t0) / 86400000.0).toList();
+          final xs = dates
+              .map((d) => (d!.millisecondsSinceEpoch - t0) / 86400000.0)
+              .toList();
           final ys = sorted.map((e) => _num(e['value'])).toList();
           final spanDays = xs.last - xs.first;
           percentChange = ys.first != 0
-              ? double.parse((((latestVal - ys.first) / ys.first.abs()) * 100).toStringAsFixed(1))
+              ? double.parse((((latestVal - ys.first) / ys.first.abs()) * 100)
+                  .toStringAsFixed(1))
               : null;
           if (spanDays >= 1) {
             final xMean = _mean(xs);
@@ -1136,7 +1230,8 @@ class IntelligenceEngine {
               den += (xs[i] - xMean) * (xs[i] - xMean);
             }
             final slopePerDay = den > 0 ? num / den : 0.0;
-            slopePerMonth = double.parse((slopePerDay * 30.4375).toStringAsFixed(2));
+            slopePerMonth =
+                double.parse((slopePerDay * 30.4375).toStringAsFixed(2));
             if (!isOutHigh && !isOutLow && slopePerDay.abs() > 1e-6) {
               if (slopePerDay > 0 && normalMax != null) {
                 final days = (normalMax - latestVal) / slopePerDay;
@@ -1160,7 +1255,9 @@ class IntelligenceEngine {
       if (isOutHigh || isOutLow) {
         status = 'out_of_range';
       } else if (projectedDays != null && projectedDays <= 365) {
-        status = boundarySide == 'high' ? 'drifting_toward_high' : 'drifting_toward_low';
+        status = boundarySide == 'high'
+            ? 'drifting_toward_high'
+            : 'drifting_toward_low';
       }
 
       out.add(LabDriftMarker(
@@ -1168,7 +1265,8 @@ class IntelligenceEngine {
         testName: latest['testName']?.toString() ?? key,
         unit: latest['unit']?.toString() ?? '',
         points: sorted
-            .map((p) => LabPoint(date: OmniData.entryDate(p), value: _num(p['value'])))
+            .map((p) =>
+                LabPoint(date: OmniData.entryDate(p), value: _num(p['value'])))
             .toList(),
         latestValue: latestVal,
         previousValue: prev == null ? null : _num(prev['value']),
@@ -1203,6 +1301,16 @@ class IntelligenceEngine {
     return out;
   }
 
+  static String _stamp(DateTime? dt) {
+    if (dt == null) return '';
+    final l = dt.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${l.year.toString().padLeft(4, '0')}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
+  }
+
+  static String _entryStamp(Map<String, dynamic>? e) =>
+      e == null ? '' : _stamp(OmniData.entryTime(e));
+
   static DoctorVisitBrief buildDoctorVisitBrief(String todayYmd) {
     final data = OmniData.loadSynergyInput();
     final report = SynergyEngine.compute(data: data);
@@ -1221,67 +1329,159 @@ class IntelligenceEngine {
     final skinWounds = LocalStore.instance.getList('omni_skin_wounds');
     final teethIssues = LocalStore.instance.getList('omni_teeth_issues');
 
+    final generatedStamp = _stamp(DateTime.now());
     final vitals = <Map<String, String>>[];
     if (bp.isNotEmpty) {
       vitals.add({
         'label': 'Latest Blood Pressure',
-        'value': '${_num(bp.first['systolic']).round()}/${_num(bp.first['diastolic']).round()} mmHg',
+        'value':
+            '${_num(bp.first['systolic']).round()}/${_num(bp.first['diastolic']).round()} mmHg',
+        'at': _entryStamp(bp.first),
       });
     }
     if (glucose.isNotEmpty) {
-      vitals.add({'label': 'Latest Blood Glucose', 'value': '${OmniData.glucoseMgDl(glucose.first).round()} mg/dL'});
+      vitals.add({
+        'label': 'Latest Blood Glucose',
+        'value': '${OmniData.glucoseMgDl(glucose.first).round()} mg/dL',
+        'at': _entryStamp(glucose.first),
+      });
     }
     if (sleep.isNotEmpty) {
       final h = OmniData.sleepHours(sleep.first);
-      if (h != null) vitals.add({'label': 'Recent Sleep', 'value': '${h.toStringAsFixed(1)} h'});
+      if (h != null) {
+        vitals.add({
+          'label': 'Recent Sleep',
+          'value': '${h.toStringAsFixed(1)} h',
+          'at': _entryStamp(sleep.first)
+        });
+      }
     }
     if (weight.isNotEmpty) {
-      vitals.add({'label': 'Latest Weight', 'value': '${OmniData.weightKg(weight.first).toStringAsFixed(1)} kg'});
+      vitals.add({
+        'label': 'Latest Weight',
+        'value': '${OmniData.weightKg(weight.first).toStringAsFixed(1)} kg',
+        'at': _entryStamp(weight.first),
+      });
     }
 
     final activeMeds = <Map<String, String>>[];
     for (final p in pills) {
       final name = p['name']?.toString() ?? '';
       if (name.isEmpty) continue;
-      final remaining = p['remainingStock'] != null ? ' (Stock: ${p['remainingStock']} left)' : '';
-      activeMeds.add({'name': name, 'dosage': '${p['dosage'] ?? ''}$remaining'});
+      final remaining = p['remainingStock'] != null
+          ? ' (Stock: ${p['remainingStock']} left)'
+          : '';
+      activeMeds.add({
+        'name': name,
+        'dosage': '${p['dosage'] ?? ''}$remaining',
+        'at': _entryStamp(p),
+      });
     }
 
-    final organSummaries = <String>[];
+    final organSummaries = <Map<String, String>>[];
+    void addOrgan(
+        String label, String detail, List<Map<String, dynamic>> source) {
+      if (source.isEmpty) return;
+      final latest = OmniData.sortedNewest(source).first;
+      organSummaries
+          .add({'label': label, 'detail': detail, 'at': _entryStamp(latest)});
+    }
+
+    if (glucose.isNotEmpty) {
+      final latest = glucose.first;
+      final mg = OmniData.glucoseMgDl(latest).round();
+      final range = mg < 70
+          ? 'LOW (hypoglycemia range)'
+          : mg > 180
+              ? 'HIGH (critical range)'
+              : mg > 140
+                  ? 'HIGH (above target)'
+                  : mg < 80
+                      ? 'LOW (near lower limit)'
+                      : 'in range';
+      final recent = glucose.take(14).map(OmniData.glucoseMgDl).toList();
+      final avg = recent.isEmpty
+          ? mg
+          : (recent.reduce((a, b) => a + b) / recent.length).round();
+      addOrgan(
+          'Pancreas / Glucose',
+          'Latest $mg mg/dL - $range; 14-reading average $avg mg/dL; ${glucose.length} readings logged',
+          glucose);
+    }
     if (gallbladder.isNotEmpty) {
-      final latest = gallbladder.first;
-      organSummaries.add('Gallbladder: RUQ Pain ${latest['ruqPain']}/5, Fatty Tolerance: ${latest['fattyTolerance']}, Stool Color: ${latest['stoolColor']}');
+      final latest = OmniData.sortedNewest(gallbladder).first;
+      addOrgan(
+          'Gallbladder',
+          'RUQ Pain ${latest['ruqPain']}/5, Fatty Tolerance: ${latest['fattyTolerance']}, Stool Color: ${latest['stoolColor']}',
+          gallbladder);
     }
     if (spleen.isNotEmpty) {
-      final latest = spleen.first;
-      organSummaries.add('Spleen: LUQ Pain ${latest['upperLeftPain']}/5, Fullness: ${latest['abdominalFullness'] == true ? 'Yes' : 'No'}');
+      final latest = OmniData.sortedNewest(spleen).first;
+      addOrgan(
+          'Spleen',
+          'LUQ Pain ${latest['upperLeftPain']}/5, Fullness: ${latest['abdominalFullness'] == true ? 'Yes' : 'No'}',
+          spleen);
     }
     if (largeIntestine.isNotEmpty) {
-      final latest = largeIntestine.first;
-      organSummaries.add('Large Intestine: Bristol Type ${latest['bristolType']}, Bloating ${latest['bloatingSeverity']}/5');
+      final latest = OmniData.sortedNewest(largeIntestine).first;
+      addOrgan(
+          'Large Intestine',
+          'Bristol Type ${latest['bristolType']}, Bloating ${latest['bloatingSeverity']}/5',
+          largeIntestine);
     }
     if (smallIntestine.isNotEmpty) {
-      final latest = smallIntestine.first;
-      organSummaries.add('Small Intestine: Malabsorption Score ${latest['malabsorptionScore']}/5, Brain Fog: ${latest['brainFog'] == true ? 'Yes' : 'No'}');
+      final latest = OmniData.sortedNewest(smallIntestine).first;
+      addOrgan(
+          'Small Intestine',
+          'Malabsorption Score ${latest['malabsorptionScore']}/5, Brain Fog: ${latest['brainFog'] == true ? 'Yes' : 'No'}',
+          smallIntestine);
     }
     if (lungs.isNotEmpty) {
-      final latest = lungs.first;
-      organSummaries.add('Lungs: SpO2 ${latest['oxygenSaturation'] ?? '—'}%, Resting Breath ${latest['restingBreathRate'] ?? '—'} bpm, Smoking: ${latest['smokingStatus']}');
+      final latest = OmniData.sortedNewest(lungs).first;
+      addOrgan(
+          'Lungs',
+          'SpO2 ${latest['oxygenSaturation'] ?? '—'}%, Resting Breath ${latest['restingBreathRate'] ?? '—'} bpm, Smoking: ${latest['smokingStatus']}',
+          lungs);
     }
     if (skinWounds.isNotEmpty) {
-      organSummaries.add('Skin & Wounds: ${skinWounds.length} wound(s) tracked with healing progress');
+      addOrgan(
+          'Skin & Wounds',
+          '${skinWounds.length} wound(s) tracked with healing progress',
+          skinWounds);
     }
     if (teethIssues.isNotEmpty) {
-      organSummaries.add('Dental: ${teethIssues.length} flagged tooth issue(s) on 32-tooth map');
+      addOrgan(
+          'Dental',
+          '${teethIssues.length} flagged tooth issue(s) on 32-tooth map',
+          teethIssues);
     }
 
     final labDrifts = analyzeLabDrift(labs);
-    final synergyAlerts = report.insights.map((i) => {'title': i.title, 'category': i.category}).toList();
-    final drugCautions = report.activeInteractions.map((i) => i.fallbackText).toList();
+    final synergyAlerts = report.insights
+        .map((i) => {
+              'title': i.title,
+              'category': i.category,
+              'description': i.description,
+              'action': i.actionableStep,
+              'organ': i.primaryOrgan,
+              'titleKey': i.titleKey,
+              'descKey': i.descKey,
+              'actionKey': i.actionKey,
+              'at': generatedStamp,
+              ...i.params.map((k, v) => MapEntry(k, v.toString())),
+            })
+        .toList();
+    final drugCautions = report.activeInteractions
+        .map((i) =>
+            '${i.fallbackText}${i.matchedItems.isNotEmpty ? ' (${i.matchedItems.join(', ')})' : ''}')
+        .toList();
     final correlations = report.correlations
         .map((c) => {
               'label': '${c.metricA} <-> ${c.metricB}',
-              'delta': '${c.deltaValue >= 0 ? '+' : ''}${c.deltaValue}${c.deltaUnit}',
+              'delta':
+                  '${c.deltaValue >= 0 ? '+' : ''}${c.deltaValue}${c.deltaUnit}',
+              'summary': c.fallbackSummary,
+              'at': generatedStamp,
             })
         .toList();
 
@@ -1291,16 +1491,38 @@ class IntelligenceEngine {
       final deltaText = ev.delta != null
           ? '${ev.delta! >= 0 ? '+' : ''}${ev.delta}${ev.unit}${ev.percentChange != null ? ' (${ev.percentChange! >= 0 ? '+' : ''}${ev.percentChange}%)' : ''}'
           : '${ev.trialCount}/${exp.durationDays}d logged';
-      experiments.add({'title': exp.title, 'verdict': ev.verdict, 'deltaText': deltaText});
+      experiments.add({
+        'title': exp.title,
+        'verdict': ev.verdict,
+        'deltaText': deltaText,
+        'startDate': exp.startDate
+      });
     }
 
     final suggestedQuestions = <String>[];
-    for (final m in labDrifts.where((d) => d.status == 'out_of_range').take(2)) {
+    for (final a
+        in synergyAlerts.where((a) => a['category'] == 'critical').take(3)) {
+      suggestedQuestions.add(
+        'My records flag: ${a['title']} (${a['description']}). What should we check or change?',
+      );
+    }
+    for (final a
+        in synergyAlerts.where((a) => a['category'] != 'critical').take(2)) {
+      suggestedQuestions.add(
+        'My records flag: ${a['title']} (${a['description']}). Is this something to watch?',
+      );
+    }
+    for (final m
+        in labDrifts.where((d) => d.status == 'out_of_range').take(2)) {
       suggestedQuestions.add(
         'My latest ${m.testName} is ${m.latestValue} ${m.unit} (outside reference range). Should we retest or adjust my plan?',
       );
     }
-    for (final m in labDrifts.where((d) => d.status == 'drifting_toward_high' || d.status == 'drifting_toward_low').take(2)) {
+    for (final m in labDrifts
+        .where((d) =>
+            d.status == 'drifting_toward_high' ||
+            d.status == 'drifting_toward_low')
+        .take(2)) {
       final dir = m.boundarySide == 'high' ? 'upper' : 'lower';
       suggestedQuestions.add(
         '${m.testName} is trending toward the $dir limit (${m.slopePerMonth != null && m.slopePerMonth! > 0 ? '+' : ''}${m.slopePerMonth} ${m.unit}/mo, ~${m.projectedDaysToBoundary} days at current pace). What preventive step makes sense now?',
@@ -1317,7 +1539,8 @@ class IntelligenceEngine {
       );
     }
     if (suggestedQuestions.isEmpty) {
-      suggestedQuestions.add('Based on my current trend stability, what routine lab panel interval do you recommend next?');
+      suggestedQuestions.add(
+          'Based on my current trend stability, what routine lab panel interval do you recommend next?');
     }
 
     return DoctorVisitBrief(
@@ -1335,17 +1558,37 @@ class IntelligenceEngine {
   }
 
   static String formatVisitBriefMarkdown(DoctorVisitBrief brief) {
+    final generated = brief.generatedAt.length >= 16
+        ? brief.generatedAt.substring(0, 16).replaceFirst('T', ' ')
+        : brief.generatedAt;
     final lines = <String>[
-      '# Omni - Supercharged Pre-Appointment Health Brief',
-      'Generated locally: ${brief.generatedAt.length >= 16 ? brief.generatedAt.substring(0, 16).replaceFirst('T', ' ') : brief.generatedAt}',
+      '# Omni - Pre-Appointment Health Brief',
+      'Generated locally: $generated',
       '',
-      '## Latest Vitals',
+      '## Abnormal Findings & Cascade Alerts',
     ];
+    if (brief.synergyAlerts.isEmpty) {
+      lines.add('- No active cascade alerts.');
+    } else {
+      for (final a in brief.synergyAlerts) {
+        final cat = (a['category'] ?? 'warning').toString().toUpperCase();
+        final at = a['at'] ?? '';
+        lines.add(
+            '- **[$cat] ${a['title']}** (${a['organ'] ?? ''})${at.toString().isNotEmpty ? ' · $at' : ''}');
+        if ((a['description'] ?? '').toString().isNotEmpty)
+          lines.add('  - ${a['description']}');
+        if ((a['action'] ?? '').toString().isNotEmpty)
+          lines.add('  - Action: ${a['action']}');
+      }
+    }
+    lines.addAll(['', '## Latest Vitals']);
     if (brief.vitals.isEmpty) {
       lines.add('- No vitals logged yet.');
     } else {
       for (final v in brief.vitals) {
-        lines.add('- **${v['label']}:** ${v['value']}');
+        final at = v['at'] ?? '';
+        lines.add(
+            '- **${v['label']}:** ${v['value']}${at.toString().isNotEmpty ? ' ($at)' : ''}');
       }
     }
     lines.addAll(['', '## Active Medications & Supplement Stock Status']);
@@ -1354,13 +1597,17 @@ class IntelligenceEngine {
     } else {
       for (final m in brief.activeMeds) {
         final dosage = m['dosage'] ?? '';
-        lines.add('- ${m['name']}${dosage.isNotEmpty ? ' - $dosage' : ''}');
+        final at = m['at'] ?? '';
+        lines.add(
+            '- ${m['name']}${dosage.isNotEmpty ? ' - $dosage' : ''}${at.toString().isNotEmpty ? ' ($at)' : ''}');
       }
     }
     if (brief.organSummaries.isNotEmpty) {
       lines.addAll(['', '## Organ & System Status Summaries']);
       for (final os in brief.organSummaries) {
-        lines.add('- $os');
+        final at = os['at'] ?? '';
+        lines.add(
+            '- **${os['label']}:** ${os['detail']}${at.toString().isNotEmpty ? ' ($at)' : ''}');
       }
     }
     lines.addAll(['', '## Lab Drift Velocity']);
@@ -1374,7 +1621,9 @@ class IntelligenceEngine {
         final proj = d.projectedDaysToBoundary != null
             ? ' · ~${d.projectedDaysToBoundary}d to ${d.boundarySide} limit'
             : '';
-        lines.add('- **${d.testName}:** ${d.latestValue} ${d.unit}$trend$proj [${d.status}]');
+        final at = d.points.isNotEmpty ? d.points.last.date : '';
+        lines.add(
+            '- **${d.testName}:** ${d.latestValue} ${d.unit}$trend$proj [${d.status}]${at.isNotEmpty ? ' · latest $at' : ''}');
       }
     }
     if (brief.drugCautions.isNotEmpty) {
@@ -1386,13 +1635,17 @@ class IntelligenceEngine {
     if (brief.correlations.isNotEmpty) {
       lines.addAll(['', '## Empirical Personal Correlations']);
       for (final c in brief.correlations) {
-        lines.add('- **${c['label']}:** ${c['delta']}');
+        final summary = c['summary'] ?? '';
+        lines.add(
+            '- **${c['label']}:** ${c['delta']}${summary.toString().isNotEmpty ? ' - $summary' : ''}');
       }
     }
     if (brief.experiments.isNotEmpty) {
       lines.addAll(['', '## N-of-1 Self-Experiments']);
       for (final e in brief.experiments) {
-        lines.add('- **${e['title']}:** ${e['verdict']} (${e['deltaText']})');
+        final start = e['startDate'] ?? '';
+        lines.add(
+            '- **${e['title']}:** ${e['verdict']} (${e['deltaText']})${start.toString().isNotEmpty ? ' · started $start' : ''}');
       }
     }
     lines.addAll(['', '## Questions to Ask My Doctor']);

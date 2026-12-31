@@ -1,0 +1,13 @@
+[package]
+name = "omni_bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "C ABI bridge so Flutter Android can call omni_core::api::dispatch"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+omni_core = { path = "../../../../../Rust/Omni2026oct30/Omni v3/src-tauri/omni_core" }
+serde_json = "1"
