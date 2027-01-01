@@ -34,7 +34,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.wear.tiles:tiles:1.4.1")
+    implementation("androidx.wear.tiles:tiles:1.6.2")
     implementation("androidx.wear.protolayout:protolayout:1.2.1")
     implementation("androidx.wear.protolayout:protolayout-expression:1.2.1")
     implementation("androidx.wear.watchface:watchface-complications-data-source:1.3.0")
